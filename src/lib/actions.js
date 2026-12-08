@@ -1,0 +1,163 @@
+// Actions sur la bibliothèque : ajout de titres, visionnages, statuts, listes.
+import { db, titleKey, today } from './db.js'
+import { tmdb } from './tmdb.js'
+import { airedEpisodes, epKey } from './progress.js'
+
+const nowIso = () => new Date().toISOString()
+
+// Convertit une réponse TMDB en fiche de bibliothèque
+export function toTitle(type, d) {
+  const base = {
+    key: titleKey(type, d.id),
+    type,
+    tmdbId: d.id,
+    poster: d.poster_path || null,
+    backdrop: d.backdrop_path || null,
+    genres: (d.genres || []).map((g) => ({ id: g.id, name: g.name })),
+    overview: d.overview || ''
+  }
+  if (type === 'movie') {
+    return {
+      ...base,
+      name: d.title,
+      year: (d.release_date || '').slice(0, 4),
+      releaseDate: d.release_date || null,
+      runtime: d.runtime || 110,
+      collection: d.belongs_to_collection ? { id: d.belongs_to_collection.id, name: d.belongs_to_collection.name } : null
+    }
+  }
+  const last = d.last_episode_to_air
+  const next = d.next_episode_to_air
+  return {
+    ...base,
+    name: d.name,
+    year: (d.first_air_date || '').slice(0, 4),
+    episodeRuntime: (d.episode_run_time || [])[0] || last?.runtime || 45,
+    seasons: (d.seasons || [])
+      .filter((s) => s.season_number >= 1)
+      .map((s) => ({ n: s.season_number, count: s.episode_count, name: s.name })),
+    lastAired: last ? { s: last.season_number, e: last.episode_number } : null,
+    nextAir: next ? { s: next.season_number, e: next.episode_number, date: next.air_date } : null,
+    showStatus: d.status || ''
+  }
+}
+
+// Récupère les infos TMDB et met à jour (ou crée) le titre dans la bibliothèque
+export async function syncTitle(type, id) {
+  const details = type === 'movie' ? await tmdb.movie(id) : await tmdb.tv(id)
+  if (!details) throw new Error('Titre introuvable')
+  const fresh = toTitle(type, details)
+  const existing = await db.titles.get(fresh.key)
+  const title = {
+    abandoned: false,
+    cinema: false,
+    addedAt: nowIso(),
+    ...existing,
+    ...fresh,
+    updatedAt: existing?.updatedAt || nowIso(),
+    syncedAt: nowIso()
+  }
+  await db.titles.put(title)
+  return { title, details }
+}
+
+export const addTitle = (type, id) => syncTitle(type, id)
+
+async function touch(key) {
+  await db.titles.update(key, { updatedAt: nowIso() })
+}
+
+// Ajoute un visionnage (compteur +1)
+export async function addView(key, season, episode, runtime, date = today()) {
+  await db.views.add({ titleKey: key, season, episode, date, runtime })
+  await touch(key)
+}
+
+// Retire le dernier visionnage d'un film ou d'un épisode (compteur −1)
+export async function removeLastView(key, season, episode) {
+  const rows = await db.views.where('[titleKey+season+episode]').equals([key, season, episode]).sortBy('id')
+  const last = rows.at(-1)
+  if (last) await db.views.delete(last.id)
+}
+
+// Durée de chaque épisode d'une saison, via TMDB (repli sur la durée par défaut)
+async function seasonRuntimes(title, n) {
+  const map = new Map()
+  try {
+    const s = await tmdb.season(title.tmdbId, n)
+    for (const ep of s?.episodes || []) map.set(epKey(n, ep.episode_number), ep.runtime || title.episodeRuntime)
+  } catch {
+    /* hors ligne : durée par défaut */
+  }
+  return map
+}
+
+// « Saison vue » : +1 sur chaque épisode diffusé de la saison
+export async function markSeason(key, n, date = today()) {
+  const title = await db.titles.get(key)
+  const runtimes = await seasonRuntimes(title, n)
+  const rows = airedEpisodes(title)
+    .filter((ep) => ep.s === n)
+    .map((ep) => ({
+      titleKey: key,
+      season: ep.s,
+      episode: ep.e,
+      date,
+      runtime: runtimes.get(epKey(ep.s, ep.e)) || title.episodeRuntime
+    }))
+  await db.views.bulkAdd(rows)
+  await touch(key)
+  return rows.length
+}
+
+// « Série entière vue » : +1 sur chaque épisode déjà diffusé
+export async function markSeries(key, date = today()) {
+  const title = await db.titles.get(key)
+  const seasons = [...new Set(airedEpisodes(title).map((ep) => ep.s))]
+  let total = 0
+  for (const n of seasons) total += await markSeason(key, n, date)
+  return total
+}
+
+// Ajout rapide depuis une recherche ou le démarrage rapide : « Vu » / « Vu en entier »
+export async function quickWatched(type, id, date = null) {
+  const { title } = await syncTitle(type, id)
+  if (type === 'movie') await addView(title.key, 0, 0, title.runtime, date)
+  else await markSeries(title.key, date)
+  return title
+}
+
+export async function setAbandoned(key, abandoned) {
+  await db.titles.update(key, { abandoned })
+}
+
+export async function setCinema(key, cinema) {
+  await db.titles.update(key, { cinema })
+}
+
+export async function setViewDate(id, date) {
+  await db.views.update(id, { date: date || null })
+}
+
+// Supprime un titre, ses visionnages, et le retire des listes
+export async function removeTitle(key) {
+  await db.transaction('rw', db.titles, db.views, db.lists, async () => {
+    await db.titles.delete(key)
+    await db.views.where('titleKey').equals(key).delete()
+    await db.lists.toCollection().modify((l) => {
+      l.items = (l.items || []).filter((k) => k !== key)
+    })
+  })
+}
+
+// --- Listes perso ---
+
+export const createList = (name) => db.lists.add({ name: name.trim(), items: [], createdAt: nowIso() })
+export const renameList = (id, name) => db.lists.update(id, { name: name.trim() })
+export const deleteList = (id) => db.lists.delete(id)
+
+export async function toggleInList(listId, key) {
+  const list = await db.lists.get(listId)
+  const items = list.items || []
+  await db.lists.update(listId, { items: items.includes(key) ? items.filter((k) => k !== key) : [...items, key] })
+}
