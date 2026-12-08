@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Poster } from '../components/Poster.jsx'
 import { IconCheck, IconSearch } from '../components/Icons.jsx'
-import { tmdb, resultName, resultYear } from '../lib/tmdb.js'
+import { tmdb, searchTitles, resultName, resultYear } from '../lib/tmdb.js'
 import { setSetting, titleKey, getSetting } from '../lib/db.js'
 import { quickWatched } from '../lib/actions.js'
 import { go } from '../lib/hooks.js'
@@ -62,13 +62,16 @@ function QuickStart() {
   useEffect(() => {
     const q = query.trim()
     if (q.length < 2) return setFound(null)
+    let alive = true // ignore les réponses d'une recherche déjà remplacée
     const t = setTimeout(() => {
-      tmdb
-        .search(q)
-        .then((d) => setFound((d?.results || []).filter((r) => r.media_type === kind)))
-        .catch((err) => setError(err.message))
+      searchTitles(q, kind)
+        .then((r) => alive && setFound(r))
+        .catch((err) => alive && setError(err.message))
     }, 350)
-    return () => clearTimeout(t)
+    return () => {
+      alive = false
+      clearTimeout(t)
+    }
   }, [query, kind])
 
   const items = useMemo(() => found ?? pool[kind], [found, pool, kind])

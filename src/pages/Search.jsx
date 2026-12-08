@@ -4,7 +4,7 @@ import { Header } from '../components/Header.jsx'
 import { Poster } from '../components/Poster.jsx'
 import { DateChoiceSheet } from '../components/Sheet.jsx'
 import { IconSearch, IconCheck, IconBookmark } from '../components/Icons.jsx'
-import { tmdb, resultName, resultYear } from '../lib/tmdb.js'
+import { searchTitles, resultName, resultYear } from '../lib/tmdb.js'
 import { db, titleKey, today } from '../lib/db.js'
 import { addTitle, quickWatched } from '../lib/actions.js'
 import { go } from '../lib/hooks.js'
@@ -32,18 +32,23 @@ export function Search() {
       return
     }
     setLoading(true)
+    let alive = true // ignore les réponses d'une recherche déjà remplacée
     const timer = setTimeout(async () => {
       try {
-        const data = await tmdb.search(q)
-        setResults((data?.results || []).filter((r) => r.media_type === 'movie' || r.media_type === 'tv'))
+        const found = await searchTitles(q, 'all')
+        if (!alive) return
+        setResults(found)
         setError(null)
       } catch (err) {
-        setError(err.message)
+        if (alive) setError(err.message)
       } finally {
-        setLoading(false)
+        if (alive) setLoading(false)
       }
     }, 350)
-    return () => clearTimeout(timer)
+    return () => {
+      alive = false
+      clearTimeout(timer)
+    }
   }, [query])
 
   async function run(r, fn) {

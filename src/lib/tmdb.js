@@ -52,7 +52,10 @@ async function request(path, params = {}, ttl = TTL.details) {
 }
 
 export const tmdb = {
-  search: (query) => request('/search/multi', { query, include_adult: 'false' }, TTL.search),
+  search: (query, page = 1) => request('/search/multi', { query, page, include_adult: 'false' }, TTL.search),
+  searchType: (type, query, page = 1) => request(`/search/${type}`, { query, page, include_adult: 'false' }, TTL.search),
+  searchCollection: (query) => request('/search/collection', { query }, TTL.search),
+  collection: (id) => request(`/collection/${id}`),
   movie: (id) => request(`/movie/${id}`, { append_to_response: 'credits' }),
   tv: (id) => request(`/tv/${id}`, { append_to_response: 'credits' }),
   season: (id, n) => request(`/tv/${id}/season/${n}`, {}, TTL.season),
@@ -63,6 +66,47 @@ export const tmdb = {
   async invalidate(prefix) {
     await db.cache.filter((c) => c.url.includes(prefix)).delete()
   }
+}
+
+const SEARCH_PAGES = 3 // 3 pages de 20 résultats
+
+// Recherche complète : plusieurs pages, et tous les films des sagas trouvées
+// (ex. « star wars » renvoie aussi chaque épisode de la saga, même mal classé par TMDB).
+//   kind : 'movie' | 'tv' | 'all'
+export async function searchTitles(query, kind = 'all') {
+  const pages = Array.from({ length: SEARCH_PAGES }, (_, i) => i + 1)
+  const responses = await Promise.all(
+    pages.map((p) => (kind === 'all' ? tmdb.search(query, p) : tmdb.searchType(kind, query, p)).catch(() => null))
+  )
+  if (!responses[0]) throw new Error('Recherche impossible : vérifie ta connexion.')
+
+  const seen = new Set()
+  const out = []
+  const push = (r, type) => {
+    const t = type || r.media_type
+    if (t !== 'movie' && t !== 'tv') return
+    const k = `${t}-${r.id}`
+    if (seen.has(k)) return
+    seen.add(k)
+    out.push({ ...r, media_type: t })
+  }
+
+  // Films des sagas correspondant à la recherche, triés par date de sortie
+  if (kind !== 'tv') {
+    try {
+      const cols = (await tmdb.searchCollection(query))?.results?.slice(0, 3) || []
+      const details = await Promise.all(cols.map((c) => tmdb.collection(c.id).catch(() => null)))
+      for (const col of details) {
+        const parts = [...(col?.parts || [])].sort((a, b) => (a.release_date || '9999').localeCompare(b.release_date || '9999'))
+        for (const part of parts) push(part, 'movie')
+      }
+    } catch {
+      /* pas de saga trouvée : on garde la recherche simple */
+    }
+  }
+
+  for (const res of responses) for (const r of res?.results || []) push(r, kind === 'all' ? null : kind)
+  return out
 }
 
 // Nom et année d'un résultat TMDB (film ou série)

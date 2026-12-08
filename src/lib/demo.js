@@ -85,9 +85,22 @@ const norm = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
 // Imite les réponses de l'API TMDB pour les chemins utilisés par l'appli
 export function demoFetch(path, params = {}) {
   let m
-  if (path === '/search/multi') {
+  if (path.startsWith('/search/')) {
+    if (Number(params.page || 1) > 1) return { results: [] }
     const q = norm(params.query || '')
-    return { results: asResult().filter((r) => norm(r.title || r.name).includes(q)) }
+    if (path === '/search/collection') {
+      return { results: norm(lotr.name).includes(q) ? [{ id: lotr.id, name: lotr.name }] : [] }
+    }
+    const type = path.split('/')[2]
+    return {
+      results: asResult()
+        .filter((r) => type === 'multi' || r.media_type === type)
+        .filter((r) => norm(r.title || r.name).includes(q))
+    }
+  }
+  if ((m = path.match(/^\/collection\/(\d+)$/))) {
+    if (Number(m[1]) !== lotr.id) return null
+    return { id: lotr.id, name: lotr.name, parts: asResult().filter((r) => movies[r.id]?.belongs_to_collection) }
   }
   if (path.startsWith('/trending/') || path.endsWith('/popular')) {
     const all = asResult()
