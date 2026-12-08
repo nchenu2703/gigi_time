@@ -26,5 +26,5 @@ export function sagaProgress(collection, seenIds, today) {
 
 // Nom court d'une saga : « Harry Potter - Saga » -> « Harry Potter »
 export function sagaName(name = '') {
-  return name.replace(/\s*[-–:]\s*(la\s+)?(saga|collection)$/i, '').replace(/^(la\s+)?saga\s+/i, '').trim() || name
+  return name.replace(/\s*[-–:]?\s*(la\s+)?(saga|collection)$/i, '').replace(/^(la\s+)?saga\s+/i, '').trim() || name
 }

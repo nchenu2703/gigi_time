@@ -5,6 +5,7 @@ import { useLibrary, useAsync, usePlatforms, go } from '../lib/hooks.js'
 import { tmdb, resultName, resultYear } from '../lib/tmdb.js'
 import { topGenres, favoriteSeeds } from '../lib/taste.js'
 import { epLabel } from '../lib/progress.js'
+import { today } from '../lib/db.js'
 
 const MIN_VOTES = { movie: 1000, tv: 300 }
 
@@ -64,7 +65,9 @@ export function Discover() {
   }, [type, browse, mine.join('|')])
 
   const notSeen = (list) => (list || []).filter((r) => !libKeys.get(`${type}-${r.id}`)?.views.length)
-  const tonightList = notSeen(tonight.data).slice(0, 10)
+  // « Ce soir » : uniquement ce qui est déjà sorti
+  const released = (r) => (r.release_date || r.first_air_date || '9999') <= today()
+  const tonightList = notSeen(tonight.data).filter(released).slice(0, 10)
 
   const card = (r, t = type) => {
     const inLib = libKeys.get(`${t}-${r.id}`)

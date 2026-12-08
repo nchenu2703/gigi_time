@@ -34,6 +34,7 @@ test('saga terminée quand tous les films sortis sont vus', () => {
 test('nom court de saga', () => {
   assert.equal(sagaName('Star Wars - La Saga'), 'Star Wars')
   assert.equal(sagaName('Harry Potter - Saga'), 'Harry Potter')
+  assert.equal(sagaName('Star Wars Saga'), 'Star Wars')
   assert.equal(sagaName('Le Seigneur des anneaux - Saga'), 'Le Seigneur des anneaux')
 })
 
