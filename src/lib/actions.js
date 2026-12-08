@@ -14,7 +14,9 @@ export function toTitle(type, d) {
     poster: d.poster_path || null,
     backdrop: d.backdrop_path || null,
     genres: (d.genres || []).map((g) => ({ id: g.id, name: g.name })),
-    overview: d.overview || ''
+    overview: d.overview || '',
+    // Distribution principale, pour la stat « acteurs les plus vus »
+    cast: (d.credits?.cast || []).slice(0, 10).map((c) => ({ id: c.id, name: c.name, profile: c.profile_path || null }))
   }
   if (type === 'movie') {
     return {
@@ -170,15 +172,19 @@ let refreshing = false
 
 // Rafraîchit les séries suivies encore en production (nouvelles saisons, prochains épisodes)
 // et les films « À voir » pas encore sortis. Quelques titres par lancement, les plus anciens d'abord.
-export async function refreshStale(max = 15) {
+export async function refreshStale(max = 30) {
   if (refreshing) return 0
   refreshing = true
   try {
     const now = Date.now()
     const todayIso = new Date().toISOString().slice(0, 10)
     const stale = (await db.titles.toArray())
-      .filter((t) => now - new Date(t.syncedAt || 0).getTime() > DAY)
-      .filter((t) => (t.type === 'tv' ? !t.abandoned && !ENDED.includes(t.showStatus) : !t.releaseDate || t.releaseDate >= todayIso))
+      .filter((t) => {
+        // Titres ajoutés avant la V3 : il leur manque la distribution
+        if (!t.cast) return true
+        if (now - new Date(t.syncedAt || 0).getTime() < DAY) return false
+        return t.type === 'tv' ? !t.abandoned && !ENDED.includes(t.showStatus) : !t.releaseDate || t.releaseDate >= todayIso
+      })
       .sort((a, b) => (a.syncedAt || '').localeCompare(b.syncedAt || ''))
       .slice(0, max)
     for (const t of stale) {

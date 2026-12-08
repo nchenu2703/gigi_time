@@ -25,6 +25,10 @@ export function Home() {
   const sagasInProgress = useMemo(() => (sagas || []).filter((s) => s.status === 'en_cours'), [sagas])
   const upcoming = useMemo(() => nextPerTitle(events || []).slice(0, 8), [events])
   const toWatch = useMemo(() => (library || []).filter((t) => t.status === 'a_voir').slice(0, 12), [library])
+  const recent = useMemo(
+    () => (library || []).filter((t) => t.views.length).sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || '')).slice(0, 12),
+    [library]
+  )
   const suggestions = useUpcomingSuggestions(library)
 
   if (!library) return null
@@ -121,6 +125,17 @@ export function Home() {
           <div className="hscroll">
             {suggestions.map((m) => (
               <PosterCard key={m.id} title={m.title} subtitle={frDate(m.release_date)} path={m.poster_path} onClick={() => go(`titre/movie/${m.id}`)} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {recent.length > 0 && (
+        <section className="section">
+          <h2 className="section-title">Récemment vus</h2>
+          <div className="hscroll">
+            {recent.map((t) => (
+              <PosterCard key={t.key} title={t.name} subtitle={t.type === 'tv' ? 'Série' : t.year} path={t.poster} onClick={() => go(`titre/${t.type}/${t.tmdbId}`)} />
             ))}
           </div>
         </section>

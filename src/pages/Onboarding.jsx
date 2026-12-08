@@ -6,9 +6,10 @@ import { setSetting, titleKey, getSetting } from '../lib/db.js'
 import { quickWatched } from '../lib/actions.js'
 import { go, usePlatforms } from '../lib/hooks.js'
 import { PlatformPicker } from '../components/Providers.jsx'
+import { Snow } from '../components/Snow.jsx'
+import { FRIEND_NAME, FROM_NAME, CHRISTMAS_MESSAGE } from '../config.js'
 
-// Premier lancement : bienvenue puis démarrage rapide (GT-18).
-// Le message de Noël personnalisé arrive en V3 (GT-29).
+// Premier lancement : message de Noël (GT-29), plateformes (GT-21) puis démarrage rapide (GT-18).
 export function Onboarding() {
   const [step, setStep] = useState('welcome')
   useEffect(() => {
@@ -44,13 +45,22 @@ function Platforms({ onNext }) {
 }
 
 function Welcome({ onNext }) {
+  const paragraphs = CHRISTMAS_MESSAGE.split(/\n\s*\n/).filter((p) => p.trim())
   return (
-    <div className="welcome">
+    <div className="welcome christmas">
+      <Snow />
       <img src="./icon-192.png" alt="" className="welcome-icon" />
-      <h1>Bienvenue sur Gigi time</h1>
-      <p className="muted">Tes films et tes séries, épisode par épisode. Commence par cocher ce que tu as déjà vu.</p>
+      <h1>Joyeux Noël {FRIEND_NAME} !</h1>
+      {paragraphs.length > 0 && (
+        <div className="letter">
+          {paragraphs.map((p, i) => (
+            <p key={i}>{p.trim()}</p>
+          ))}
+          <p className="signature">{FROM_NAME}</p>
+        </div>
+      )}
       <button className="btn btn-primary" onClick={onNext}>
-        C'est parti
+        Découvrir Gigi time
       </button>
     </div>
   )

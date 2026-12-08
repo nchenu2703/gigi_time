@@ -12,6 +12,9 @@ import { Search } from './pages/Search.jsx'
 import { TitlePage } from './pages/TitlePage.jsx'
 import { ListPage } from './pages/ListPage.jsx'
 import { Onboarding } from './pages/Onboarding.jsx'
+import { Achievements } from './pages/Achievements.jsx'
+import { Bilan } from './pages/Bilan.jsx'
+import { AchievementToast } from './components/AchievementToast.jsx'
 
 export function App() {
   const [page, ...params] = useRoute()
@@ -24,6 +27,7 @@ export function App() {
 
   if (onboardingDone === undefined) return null // base en cours d'ouverture
   if (!onboardingDone || page === 'demarrage') return <Onboarding />
+  if (page === 'bilan') return <Bilan year={Number(params[0]) || new Date().getFullYear()} />
 
   const screens = {
     accueil: <Home />,
@@ -34,14 +38,16 @@ export function App() {
     reglages: <Settings />,
     recherche: <Search />,
     titre: <TitlePage key={params.join('/')} type={params[0]} id={Number(params[1])} />,
-    liste: <ListPage key={params[0]} id={Number(params[0])} />
+    liste: <ListPage key={params[0]} id={Number(params[0])} />,
+    succes: <Achievements />
   }
-  const tab = TABS.some((t) => t.id === page) ? page : page === 'recherche' || page === 'liste' ? 'bibliotheque' : null
+  const tab = TABS.some((t) => t.id === page) ? page : page === 'recherche' || page === 'liste' ? 'bibliotheque' : page === 'succes' ? 'stats' : null
 
   return (
     <div className="app">
       <main className="main">{screens[page] ?? <Home />}</main>
       <TabBar current={tab} />
+      <AchievementToast />
     </div>
   )
 }
