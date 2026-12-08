@@ -5,7 +5,7 @@ import { IconChevron } from '../components/Icons.jsx'
 import { useLibrary, useSagas, go } from '../lib/hooks.js'
 import { formatDuration } from '../lib/progress.js'
 import { computeStats, lastMonths, yearsWithViews } from '../lib/stats.js'
-import { evaluateAchievements } from '../lib/achievements.js'
+import { evaluateAchievements, rankCount, rankTotal } from '../lib/achievements.js'
 import { MONTHS } from '../lib/calendar.js'
 import { today } from '../lib/db.js'
 import { frDate } from '../lib/format.js'
@@ -24,12 +24,11 @@ export function Stats() {
   const years = useMemo(() => (library ? yearsWithViews(library) : []), [library])
   const s = useMemo(() => (library ? computeStats(library, year) : null), [library, year])
   const allTime = useMemo(() => (library ? computeStats(library) : null), [library])
-  const achievements = useMemo(() => (library && allTime ? evaluateAchievements({ stats: allTime, library, sagas }) : []), [library, allTime, sagas])
+  const achievements = useMemo(() => (library && allTime ? evaluateAchievements({ stats: allTime, library, sagas, year: null }) : []), [library, allTime, sagas])
 
   if (!s) return null
 
   const months = year ? Array.from({ length: 12 }, (_, i) => ({ month: `${year}-${String(i + 1).padStart(2, '0')}`, minutes: s.byMonth.get(`${year}-${String(i + 1).padStart(2, '0')}`) || 0 })) : lastMonths(s.byMonth, now)
-  const unlocked = achievements.filter((a) => a.unlocked).length
   const bilanYear = Number(now.slice(0, 4))
 
   return (
@@ -56,7 +55,7 @@ export function Stats() {
         <button className="feature-card" onClick={() => go('succes')}>
           <span className="feature-kicker">Succès</span>
           <span className="feature-title">
-            {unlocked} / {achievements.length}
+            {rankCount(achievements)} / {rankTotal(achievements)} rangs
           </span>
           <IconChevron size={18} />
         </button>

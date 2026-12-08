@@ -4,7 +4,7 @@ import { Snow } from '../components/Snow.jsx'
 import { IconClose } from '../components/Icons.jsx'
 import { useLibrary, useSagas, go } from '../lib/hooks.js'
 import { computeStats } from '../lib/stats.js'
-import { evaluateAchievements } from '../lib/achievements.js'
+import { evaluateAchievements, rankCount, TIERS } from '../lib/achievements.js'
 import { formatDuration } from '../lib/progress.js'
 import { MONTHS } from '../lib/calendar.js'
 import { FRIEND_NAME, isChristmasSeason } from '../config.js'
@@ -26,7 +26,8 @@ export function Bilan({ year }) {
       s = computeStats(library)
       scope = 'depuis le début'
     }
-    const unlocked = evaluateAchievements({ stats: computeStats(library), library, sagas }).filter((a) => a.unlocked)
+    const fallback = scope === 'depuis le début'
+    const ranks = evaluateAchievements({ stats: s, library, sagas, year: fallback ? null : year }).filter((a) => a.level > 0)
     const list = []
 
     list.push(
@@ -115,11 +116,19 @@ export function Bilan({ year }) {
     }
     list.push(
       <Slide key="badges" tone="a">
-        <p className="kicker">Succès débloqués</p>
-        <p className="huge accent">{unlocked.length}</p>
-        <p className="badge-line" aria-hidden="true">
-          {unlocked.slice(0, 8).map((a) => a.icon).join(' ')}
-        </p>
+        <p className="kicker">{fallback ? 'Tes succès' : `Tes succès ${year}`}</p>
+        <p className="huge accent">{rankCount(ranks)}</p>
+        <p className="lead">rang{rankCount(ranks) > 1 ? 's' : ''} obtenu{rankCount(ranks) > 1 ? 's' : ''}</p>
+        <ul className="podium ranks">
+          {[...ranks]
+            .sort((a, b) => b.level - a.level)
+            .slice(0, 5)
+            .map((a) => (
+              <li key={a.id}>
+                {a.icon} {a.name} <span style={{ color: TIERS[a.level - 1].color, opacity: 1 }}>{TIERS[a.level - 1].name}</span>
+              </li>
+            ))}
+        </ul>
       </Slide>
     )
     list.push(

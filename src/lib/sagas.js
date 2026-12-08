@@ -20,7 +20,8 @@ export function sagaProgress(collection, seenIds, today) {
     seen,
     next,
     upcoming,
-    status
+    status,
+    partIds: released.map((p) => p.id) // films déjà sortis de la saga
   }
 }
 

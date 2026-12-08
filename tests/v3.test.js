@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { computeStats, lastMonths, yearsWithViews, genreLabel } from '../src/lib/stats.js'
-import { evaluateAchievements } from '../src/lib/achievements.js'
+import { evaluateAchievements, earnedKeys } from '../src/lib/achievements.js'
 
 const v = (date, runtime) => ({ date, runtime })
 const actor = { id: 1, name: 'Mark Hamill', profile: null }
@@ -48,15 +48,29 @@ test('12 derniers mois et années disponibles', () => {
   assert.deepEqual(yearsWithViews(library), [2026, 2025])
 })
 
-test('succès débloqués', () => {
-  const ctx = { stats: computeStats(library), library, sagas: [{ status: 'termine' }] }
+test('succès à rangs : bronze, argent… et prochain objectif', () => {
+  const sagas = Array.from({ length: 6 }, (_, i) => ({ status: 'termine', partIds: [1] }))
+  const ctx = { stats: computeStats(library), library, sagas, year: null }
   const byId = Object.fromEntries(evaluateAchievements(ctx).map((a) => [a.id, a]))
-  assert.equal(byId.premier.unlocked, true)
-  assert.equal(byId.saga.unlocked, true)
-  assert.equal(byId.fidele.unlocked, true)
-  assert.equal(byId.classique.unlocked, true)
-  assert.equal(byId.longue.unlocked, true)
-  assert.equal(byId.marathon.unlocked, true)
-  assert.equal(byId.films10.unlocked, false)
-  assert.equal(byId.films10.progress, 0.1)
+  assert.equal(byId.saga.level, 1) // 6 sagas : Bronze (5), pas encore Argent (10)
+  assert.equal(byId.saga.tier.name, 'Bronze')
+  assert.equal(byId.saga.nextGoal, 10)
+  assert.equal(byId.fidele.level, 2) // film vu 3 fois
+  assert.equal(byId.classique.level, 1)
+  assert.equal(byId.longue.level, 1)
+  assert.equal(byId.marathon.level, 2) // 7 h en une journée
+  assert.equal(byId.films.level, 0)
+  assert.equal(byId.films.progress, 0.1)
+})
+
+test("succès de l'année : seulement ce qui a été vu cette année-là", () => {
+  const sagas = [{ status: 'termine', partIds: [1] }, { status: 'termine', partIds: [1] }]
+  const year = 2026
+  const ctx = { stats: computeStats(library, year), library: library.map((t) => ({ ...t, tmdbId: 1 })), sagas, year }
+  const byId = Object.fromEntries(evaluateAchievements(ctx).map((a) => [a.id, a]))
+  assert.equal(byId.saga.level, 1) // 2 sagas finies en 2026 : Bronze annuel
+  assert.equal(byId.fidele.current, 2) // 2 visionnages datés de 2026
+  assert.equal(computeStats(library, 2025).totalMinutes, 60)
+  const keys = earnedKeys(evaluateAchievements(ctx), '2026')
+  assert.ok(keys.includes('2026:saga:1'))
 })
