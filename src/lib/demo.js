@@ -125,6 +125,7 @@ export function demoFetch(path, params = {}) {
   if (path.startsWith('/watch/providers/')) return { results: PROVIDERS }
   if (path.startsWith('/genre/')) return { genres: Object.values(G) }
   if (path === '/movie/upcoming') return { results: [] }
+  if (path === '/movie/now_playing') return { results: Number(params.page || 1) === 1 ? asResult().filter((r) => r.id === 157336) : [] }
   if ((m = path.match(/^\/discover\/(movie|tv)$/))) {
     if (Number(params.page || 1) > 1) return { results: [] }
     return { results: asResult().filter((r) => r.media_type === m[1]) }

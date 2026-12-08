@@ -3,7 +3,7 @@ import { img, tmdb } from '../lib/tmdb.js'
 import { useAsync, usePlatforms } from '../lib/hooks.js'
 import { setSetting } from '../lib/db.js'
 import { norm, expandPlatforms, streamingOf, MAIN_IDS } from '../lib/platforms.js'
-import { IconCheck } from './Icons.jsx'
+import { IconCheck, IconClapper } from './Icons.jsx'
 
 // Logo d'une plateforme (repli : initiales)
 export function ProviderLogo({ p, size = 40, dim = false }) {
@@ -160,4 +160,33 @@ export function PosterProviders({ type, id, myIds = [], max = 3 }) {
       {items.length > max && <span className="poster-provider more">+{items.length - max}</span>}
     </span>
   )
+}
+
+// Films à l'affiche en France (ids TMDB), pour l'icône « Au ciné »
+export function useNowPlaying() {
+  const { data } = useAsync(async () => {
+    const pages = await Promise.all([1, 2, 3, 4, 5].map((p) => tmdb.nowPlaying(p).catch(() => null)))
+    return new Set(pages.flatMap((p) => p?.results || []).map((m) => m.id))
+  }, [])
+  return data
+}
+
+// Icône cinéma sur une affiche : à l'affiche en ce moment, ou sortie à venir avec la date
+export function CinemaBadge({ releaseDate, nowPlaying, today }) {
+  if (nowPlaying) {
+    return (
+      <span className="cinema-badge">
+        <IconClapper size={13} /> Au ciné
+      </span>
+    )
+  }
+  if (releaseDate && releaseDate > today) {
+    const d = new Date(`${releaseDate}T00:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })
+    return (
+      <span className="cinema-badge soon">
+        <IconClapper size={13} /> {d}
+      </span>
+    )
+  }
+  return null
 }

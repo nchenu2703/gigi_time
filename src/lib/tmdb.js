@@ -63,6 +63,7 @@ export const tmdb = {
   trending: (type = 'all') => request(`/trending/${type}/week`, {}, TTL.list),
   popularMovies: () => request('/movie/popular', {}, TTL.list),
   popularTv: () => request('/tv/popular', {}, TTL.list),
+  nowPlaying: (page = 1) => request('/movie/now_playing', { page }, TTL.list),
   upcomingMovies: (page = 1) => request('/movie/upcoming', { page }, TTL.list),
   // Où regarder un titre (sans le reste de la fiche) : pour les affiches de Découvrir
   watchProviders: (type, id) => request(`/${type}/${id}/watch/providers`, {}, TTL.details),
