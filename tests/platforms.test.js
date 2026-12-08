@@ -22,6 +22,18 @@ test('cocher Paramount+ inclut ses variantes, pas Prime Video', () => {
   assert.deepEqual(expandPlatforms([], providers), [])
 })
 
+test('les boutiques de location de la même marque ne sont pas incluses', () => {
+  const list = [
+    { provider_id: 119, provider_name: 'Amazon Prime Video' },
+    { provider_id: 10, provider_name: 'Amazon Video' },
+    { provider_id: 350, provider_name: 'Apple TV' },
+    { provider_id: 2, provider_name: 'Apple TV Store' },
+    { provider_id: 381, provider_name: 'Canal+' },
+    { provider_id: 58, provider_name: 'Canal VOD' }
+  ]
+  assert.deepEqual(expandPlatforms([119, 350, 381], list).sort((a, b) => a - b), [119, 350, 381])
+})
+
 test('streaming seulement, une icône par marque, les miennes d’abord', () => {
   const fr = {
     flatrate: [

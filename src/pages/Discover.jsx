@@ -4,7 +4,7 @@ import { PosterCard } from '../components/Poster.jsx'
 import { useLibrary, useAsync, usePlatforms, go } from '../lib/hooks.js'
 import { tmdb, resultName, resultYear } from '../lib/tmdb.js'
 import { useMyPlatformIds, useNowPlaying, useAvailability, PosterOverlay } from '../components/Providers.jsx'
-import { watchStatus } from '../lib/platforms.js'
+import { watchStatus, streamingOf } from '../lib/platforms.js'
 import { topGenres, favoriteSeeds } from '../lib/taste.js'
 import { epLabel } from '../lib/progress.js'
 import { today } from '../lib/db.js'
@@ -112,11 +112,16 @@ function DiscoverTitles({ type }) {
       today: today()
     })
   // Pas encore vérifié : masqué le temps de la vérification ; vérification impossible (hors ligne) : gardé
+  // « Sur mes plateformes uniquement » : on vérifie titre par titre qu'il est bien en streaming
+  // sur une plateforme cochée (le filtre de recherche TMDB n'est pas toujours à jour)
+  const onlyMine = mine.length > 0
+  const onMyPlatforms = (r) => streamingOf(whereOf(r), myIds || platforms || []).some((p) => p.mine)
   const watchable = (list) =>
     list.filter((r) => {
       const w = avail?.get(`${r.media_type}-${r.id}`)
       if (w === undefined) return false
-      return w === 'inconnu' || statusOf(r) !== 'none'
+      if (w === 'inconnu') return true
+      return onlyMine ? onMyPlatforms(r) : statusOf(r) !== 'none'
     })
   const tonightList = watchable(tonightCandidates).slice(0, 10)
   const becauseRows = becauseCandidates.map((b) => ({ ...b, list: watchable(b.list).slice(0, 12) })).filter((b) => b.list.length)

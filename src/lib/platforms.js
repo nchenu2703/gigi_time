@@ -13,12 +13,18 @@ export function brandOf(name = '') {
     .filter(Boolean)[0]
 }
 
+const RENTAL_STORE = /\b(store|vod)\b|^amazon video$/i
+
 // Ids des plateformes cochées + leurs variantes de même marque
 export function expandPlatforms(selected = [], providers = []) {
   if (!selected.length) return []
   const brands = new Set(providers.filter((p) => selected.includes(p.provider_id)).map((p) => brandOf(p.provider_name)))
   const ids = new Set(selected)
-  for (const p of providers) if (brands.has(brandOf(p.provider_name))) ids.add(p.provider_id)
+  for (const p of providers) {
+    // Boutiques de location / achat de la même marque exclues (Apple TV Store, Amazon Video, Canal VOD…)
+    if (RENTAL_STORE.test(p.provider_name)) continue
+    if (brands.has(brandOf(p.provider_name))) ids.add(p.provider_id)
+  }
   return [...ids]
 }
 
