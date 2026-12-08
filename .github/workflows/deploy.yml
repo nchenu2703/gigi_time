@@ -1,6 +1,6 @@
 # Déploiement automatique sur GitHub Pages à chaque push sur main.
 # Prérequis : Settings > Pages > Source = "GitHub Actions"
-# et le secret TMDB_TOKEN dans Settings > Secrets and variables > Actions.
+# et TMDB_TOKEN dans Settings > Secrets and variables > Actions (onglet Secrets ou Variables).
 name: Déploiement GitHub Pages
 
 on:
@@ -30,7 +30,7 @@ jobs:
       - run: npm test
       - run: npm run build
         env:
-          VITE_TMDB_TOKEN: ${{ secrets.TMDB_TOKEN }}
+          VITE_TMDB_TOKEN: ${{ secrets.TMDB_TOKEN || vars.TMDB_TOKEN }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
