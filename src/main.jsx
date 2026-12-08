@@ -8,6 +8,9 @@ import { registerSW } from 'virtual:pwa-register'
 // Vérification à l'ouverture, au retour sur l'appli et toutes les heures.
 const updateSW = registerSW({
   immediate: true,
+  onNeedRefresh() {
+    updateSW(true)
+  },
   onRegisteredSW(_url, reg) {
     if (!reg) return
     const check = () => reg.update().catch(() => {})
@@ -15,7 +18,16 @@ const updateSW = registerSW({
     document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && check())
   }
 })
-void updateSW
+
+// Quand la nouvelle version prend la main, on recharge une fois (pas au tout premier lancement)
+if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+  let reloaded = false
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (reloaded) return
+    reloaded = true
+    window.location.reload()
+  })
+}
 
 // Demande au navigateur de ne pas effacer les données (stockage persistant)
 navigator.storage?.persist?.()

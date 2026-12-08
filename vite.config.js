@@ -30,6 +30,10 @@ export default defineConfig({
         ]
       },
       workbox: {
+        // La nouvelle version prend la main tout de suite, sans attendre la fermeture de l'appli
+        skipWaiting: true,
+        clientsClaim: true,
+        cleanupOutdatedCaches: true,
         navigateFallback: 'index.html',
         runtimeCaching: [
           {
