@@ -37,3 +37,17 @@ export function streamingOf(whereFr, myIds = []) {
   }
   return [...byBrand.values()].sort((a, b) => (b.mine ? 1 : 0) - (a.mine ? 1 : 0) || (a.display_priority ?? 999) - (b.display_priority ?? 999))
 }
+
+// Peut-on regarder ce titre ? (pour ne proposer que des titres accessibles)
+//   'cinema'    : à l'affiche en France
+//   'soon'      : pas encore sorti
+//   'streaming' : sur une plateforme (abonnement, gratuit, avec pub)
+//   'buy'       : seulement en location ou à l'achat
+//   'none'      : sorti, mais introuvable en France → à ne pas proposer
+export function watchStatus({ releaseDate, where, inCinema, today }) {
+  if (inCinema) return 'cinema'
+  if (releaseDate && releaseDate > today) return 'soon'
+  if (streamingOf(where).length) return 'streaming'
+  if (where && ((where.rent || []).length || (where.buy || []).length)) return 'buy'
+  return 'none'
+}

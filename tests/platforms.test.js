@@ -35,3 +35,14 @@ test('streaming seulement, une icône par marque, les miennes d’abord', () => 
   assert.deepEqual(list.map((p) => p.provider_id), [1899, 8])
   assert.equal(streamingOf({ buy: fr.buy }).length, 0)
 })
+
+import { watchStatus } from '../src/lib/platforms.js'
+
+test('titre regardable ou non', () => {
+  const today = '2026-12-08'
+  assert.equal(watchStatus({ inCinema: true, today }), 'cinema')
+  assert.equal(watchStatus({ releaseDate: '2027-01-10', today }), 'soon')
+  assert.equal(watchStatus({ releaseDate: '2020-01-01', where: { flatrate: [{ provider_id: 8, provider_name: 'Netflix' }] }, today }), 'streaming')
+  assert.equal(watchStatus({ releaseDate: '2020-01-01', where: { buy: [{ provider_id: 2, provider_name: 'Apple TV Store' }] }, today }), 'buy')
+  assert.equal(watchStatus({ releaseDate: '2026-09-11', where: null, today }), 'none')
+})

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { img, tmdb } from '../lib/tmdb.js'
 import { useAsync, usePlatforms } from '../lib/hooks.js'
 import { setSetting } from '../lib/db.js'
@@ -122,46 +122,6 @@ function dedupe(list) {
   return list.filter((p) => (seen.has(p.provider_id) ? false : seen.add(p.provider_id)))
 }
 
-// Icônes des plateformes de streaming sur une affiche (sans achat ni location).
-// Chargées seulement quand l'affiche apparaît à l'écran, puis gardées en cache.
-export function PosterProviders({ type, id, myIds = [], max = 3 }) {
-  const ref = useRef(null)
-  const [visible, setVisible] = useState(false)
-  const [list, setList] = useState(null)
-
-  useEffect(() => {
-    const el = ref.current
-    if (!el || visible) return
-    const io = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && setVisible(true), { rootMargin: '200px' })
-    io.observe(el)
-    return () => io.disconnect()
-  }, [visible])
-
-  useEffect(() => {
-    if (!visible) return
-    let alive = true
-    tmdb
-      .watchProviders(type, id)
-      .then((d) => alive && setList(d?.results?.FR || null))
-      .catch(() => alive && setList(null))
-    return () => {
-      alive = false
-    }
-  }, [visible, type, id])
-
-  const items = streamingOf(list, myIds)
-  return (
-    <span ref={ref} className="poster-providers">
-      {items.slice(0, max).map((p) => (
-        <span key={p.provider_id} className={`poster-provider ${p.mine ? 'mine' : ''}`}>
-          <ProviderLogo p={p} size={22} />
-        </span>
-      ))}
-      {items.length > max && <span className="poster-provider more">+{items.length - max}</span>}
-    </span>
-  )
-}
-
 // Films à l'affiche en France (ids TMDB), pour l'icône « Au ciné »
 export function useNowPlaying() {
   const { data } = useAsync(async () => {
@@ -171,22 +131,59 @@ export function useNowPlaying() {
   return data
 }
 
-// Icône cinéma sur une affiche : à l'affiche en ce moment, ou sortie à venir avec la date
-export function CinemaBadge({ releaseDate, nowPlaying, today }) {
-  if (nowPlaying) {
+// Disponibilité en France d'une liste de titres : Map "type-id" -> données « où regarder », null (nulle part) ou 'inconnu'.
+// Requêtes limitées à 6 en parallèle, réponses gardées en cache 24 h.
+export function useAvailability(items) {
+  const key = items.map((r) => `${r.media_type}-${r.id}`).join(',')
+  return useAsync(async () => {
+    const map = new Map()
+    const queue = [...items]
+    const worker = async () => {
+      while (queue.length) {
+        const r = queue.shift()
+        try {
+          map.set(`${r.media_type}-${r.id}`, (await tmdb.watchProviders(r.media_type, r.id))?.results?.FR || null)
+        } catch {
+          map.set(`${r.media_type}-${r.id}`, 'inconnu') // hors ligne : on garde le titre
+        }
+      }
+    }
+    await Promise.all(Array.from({ length: 6 }, worker))
+    return map
+  }, [key])
+}
+
+// Coin bas-gauche d'une affiche : « Au ciné », date de sortie, ou logos des plateformes de streaming
+export function PosterOverlay({ status, releaseDate, where, myIds = [], max = 3 }) {
+  if (status === 'cinema') {
     return (
-      <span className="cinema-badge">
-        <IconClapper size={13} /> Au ciné
+      <span className="poster-providers">
+        <span className="cinema-badge">
+          <IconClapper size={13} /> Au ciné
+        </span>
       </span>
     )
   }
-  if (releaseDate && releaseDate > today) {
-    const d = new Date(`${releaseDate}T00:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })
+  if (status === 'soon') {
+    const d = new Date(`${releaseDate}T00:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: releaseDate.slice(0, 4) === String(new Date().getFullYear()) ? undefined : 'numeric' })
     return (
-      <span className="cinema-badge soon">
-        <IconClapper size={13} /> {d}
+      <span className="poster-providers">
+        <span className="cinema-badge soon">
+          <IconClapper size={13} /> {d}
+        </span>
       </span>
     )
   }
-  return null
+  const items = streamingOf(where, myIds)
+  if (!items.length) return null
+  return (
+    <span className="poster-providers">
+      {items.slice(0, max).map((p) => (
+        <span key={p.provider_id} className={`poster-provider ${p.mine ? 'mine' : ''}`}>
+          <ProviderLogo p={p} size={22} />
+        </span>
+      ))}
+      {items.length > max && <span className="poster-provider more">+{items.length - max}</span>}
+    </span>
+  )
 }

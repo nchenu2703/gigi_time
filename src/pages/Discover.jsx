@@ -3,7 +3,8 @@ import { Header, Empty } from '../components/Header.jsx'
 import { PosterCard } from '../components/Poster.jsx'
 import { useLibrary, useAsync, usePlatforms, go } from '../lib/hooks.js'
 import { tmdb, resultName, resultYear } from '../lib/tmdb.js'
-import { useMyPlatformIds, PosterProviders, useNowPlaying, CinemaBadge } from '../components/Providers.jsx'
+import { useMyPlatformIds, useNowPlaying, useAvailability, PosterOverlay } from '../components/Providers.jsx'
+import { watchStatus } from '../lib/platforms.js'
 import { topGenres, favoriteSeeds } from '../lib/taste.js'
 import { epLabel } from '../lib/progress.js'
 import { today } from '../lib/db.js'
@@ -67,12 +68,44 @@ export function Discover() {
     return twoPages((page) => tmdb.discover(type, { providers: mine, genres: [browse], page }))
   }, [type, browse, mine.join('|')])
 
-  const notSeen = (list) => (list || []).filter((r) => !libKeys.get(`${type}-${r.id}`)?.views.length)
+  const notSeen = (list, t = type) => (list || []).filter((r) => !libKeys.get(`${t}-${r.id}`)?.views.length)
   // « Ce soir » : uniquement ce qui est déjà sorti
   const released = (r) => (r.release_date || r.first_air_date || '9999') <= today()
-  const tonightList = notSeen(tonight.data).filter(released).slice(0, 10)
+  const withType = (list, t) => (list || []).map((r) => ({ ...r, media_type: t }))
 
-  const card = (r, t = type) => {
+  // Candidats de chaque section, puis vérification de leur disponibilité en France
+  const tonightCandidates = withType(notSeen(tonight.data).filter(released).slice(0, 24), type)
+  const becauseCandidates = (because.data || []).map((b) => ({ seed: b.seed, list: withType(notSeen(b.results, b.seed.type).slice(0, 20), b.seed.type) }))
+  const exploreCandidates = withType(explore.data, type)
+  const availability = useAvailability([...tonightCandidates, ...becauseCandidates.flatMap((b) => b.list), ...exploreCandidates])
+  const avail = availability.data
+
+  // Statut de visionnage d'un titre ; les titres introuvables en France ne sont pas proposés
+  const whereOf = (r) => {
+    const w = avail?.get(`${r.media_type}-${r.id}`)
+    return w === 'inconnu' ? null : w
+  }
+  const statusOf = (r) =>
+    watchStatus({
+      releaseDate: r.release_date || r.first_air_date,
+      where: whereOf(r),
+      inCinema: r.media_type === 'movie' && !!nowPlaying?.has(r.id),
+      today: today()
+    })
+  // Pas encore vérifié : masqué le temps de la vérification ; vérification impossible (hors ligne) : gardé
+  const watchable = (list) =>
+    list.filter((r) => {
+      const w = avail?.get(`${r.media_type}-${r.id}`)
+      if (w === undefined) return false
+      return w === 'inconnu' || statusOf(r) !== 'none'
+    })
+  const tonightList = watchable(tonightCandidates).slice(0, 10)
+  const becauseRows = becauseCandidates.map((b) => ({ ...b, list: watchable(b.list).slice(0, 12) })).filter((b) => b.list.length)
+  const exploreList = watchable(exploreCandidates)
+  const checking = availability.loading
+
+  const card = (r) => {
+    const t = r.media_type
     const inLib = libKeys.get(`${t}-${r.id}`)
     return (
       <PosterCard
@@ -81,12 +114,7 @@ export function Discover() {
         subtitle={resultYear(r)}
         path={r.poster_path}
         badge={inLib?.views.length ? 'Vu' : null}
-        overlay={
-          <>
-            {t === 'movie' && <CinemaBadge releaseDate={r.release_date} nowPlaying={nowPlaying?.has(r.id)} today={today()} />}
-            <PosterProviders type={t} id={r.id} myIds={myIds || []} />
-          </>
-        }
+        overlay={<PosterOverlay status={statusOf(r)} releaseDate={r.release_date || r.first_air_date} where={whereOf(r)} myIds={myIds || []} />}
         onClick={() => go(`titre/${t}/${r.id}`)}
       />
     )
@@ -132,23 +160,21 @@ export function Discover() {
         )}
         {!genresLiked.length ? (
           <p className="muted small">Ajoute quelques {type === 'movie' ? 'films' : 'séries'} vus pour recevoir des suggestions.</p>
-        ) : tonight.loading && !tonight.data ? (
+        ) : (tonight.loading && !tonight.data) || checking ? (
           <p className="muted small">Recherche de suggestions…</p>
         ) : tonightList.length === 0 ? (
           <p className="muted small">Pas de suggestion trouvée. Essaie d'afficher tout le catalogue.</p>
         ) : (
-          <div className="hscroll wide">{tonightList.map((r) => card(r))}</div>
+          <div className="hscroll wide">{tonightList.map(card)}</div>
         )}
       </section>
 
-      {(because.data || [])
-        .filter((b) => notSeen(b.results).length)
-        .map((b) => (
-          <section key={b.seed.key} className="section">
-            <h2 className="section-title small-title">Parce que tu as aimé « {b.seed.name} »</h2>
-            <div className="hscroll">{notSeen(b.results).slice(0, 12).map((r) => card(r, b.seed.type))}</div>
-          </section>
-        ))}
+      {becauseRows.map((b) => (
+        <section key={b.seed.key} className="section">
+          <h2 className="section-title small-title">Parce que tu as aimé « {b.seed.name} »</h2>
+          <div className="hscroll">{b.list.map(card)}</div>
+        </section>
+      ))}
 
       <section className="section">
         <h2 className="section-title">Explorer</h2>
@@ -167,8 +193,9 @@ export function Discover() {
         </div>
       </section>
       {explore.error && <p className="error">{explore.error.message}</p>}
-      {explore.data && explore.data.length === 0 && <Empty title="Aucun résultat">Essaie d'afficher tout le catalogue.</Empty>}
-      <div className="grid">{(explore.data || []).map((r) => card(r))}</div>
+      {(explore.loading || checking) && <p className="muted center">Chargement…</p>}
+      {explore.data && !checking && exploreList.length === 0 && <Empty title="Aucun résultat">Essaie d'afficher tout le catalogue.</Empty>}
+      <div className="grid">{exploreList.map(card)}</div>
     </>
   )
 }
