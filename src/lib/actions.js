@@ -94,7 +94,7 @@ async function seasonRuntimes(title, n) {
   return map
 }
 
-// « Saison vue » : +1 sur chaque épisode diffusé de la saison
+// « Saison vue » : +1 sur chaque épisode diffusé de la saison. Renvoie les id ajoutés (pour annuler).
 export async function markSeason(key, n, date = today()) {
   const title = await db.titles.get(key)
   const runtimes = await seasonRuntimes(title, n)
@@ -107,18 +107,45 @@ export async function markSeason(key, n, date = today()) {
       date,
       runtime: runtimes.get(epKey(ep.s, ep.e)) || title.episodeRuntime
     }))
-  await db.views.bulkAdd(rows)
+  const ids = await db.views.bulkAdd(rows, { allKeys: true })
   await touch(key)
-  return rows.length
+  return ids
 }
 
 // « Série entière vue » : +1 sur chaque épisode déjà diffusé
 export async function markSeries(key, date = today()) {
   const title = await db.titles.get(key)
   const seasons = [...new Set(airedEpisodes(title).map((ep) => ep.s))]
-  let total = 0
-  for (const n of seasons) total += await markSeason(key, n, date)
-  return total
+  const ids = []
+  for (const n of seasons) ids.push(...(await markSeason(key, n, date)))
+  return ids
+}
+
+// Annule un ajout groupé (ids renvoyés par markSeason / markSeries)
+export async function removeViews(ids) {
+  await db.views.bulkDelete(ids)
+}
+
+// Retire des visionnages d'une série ou d'une saison (season = null : toute la série)
+//   mode 'one' : −1 sur chaque épisode vu ; mode 'all' : remise à zéro
+// Renvoie les lignes supprimées, pour pouvoir annuler avec restoreViews.
+export async function unwatch(key, season = null, mode = 'one') {
+  const rows = (await db.views.where('titleKey').equals(key).toArray()).filter((v) => season === null || v.season === season)
+  let removed = rows
+  if (mode === 'one') {
+    const last = new Map()
+    for (const v of rows) {
+      const k = epKey(v.season, v.episode)
+      if (!last.has(k) || v.id > last.get(k).id) last.set(k, v)
+    }
+    removed = [...last.values()]
+  }
+  await db.views.bulkDelete(removed.map((v) => v.id))
+  return removed
+}
+
+export async function restoreViews(rows) {
+  await db.views.bulkPut(rows)
 }
 
 // Ajout rapide depuis une recherche ou le démarrage rapide : « Vu » / « Vu en entier »

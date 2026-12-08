@@ -3,6 +3,7 @@ import { Header, Empty } from '../components/Header.jsx'
 import { PosterCard } from '../components/Poster.jsx'
 import { useLibrary, useAsync, usePlatforms, go } from '../lib/hooks.js'
 import { tmdb, resultName, resultYear } from '../lib/tmdb.js'
+import { useMyPlatformIds, PosterProviders } from '../components/Providers.jsx'
 import { topGenres, favoriteSeeds } from '../lib/taste.js'
 import { epLabel } from '../lib/progress.js'
 import { today } from '../lib/db.js'
@@ -20,6 +21,7 @@ async function twoPages(load) {
 export function Discover() {
   const library = useLibrary()
   const platforms = usePlatforms()
+  const myIds = useMyPlatformIds() // plateformes cochées + leurs variantes (chaînes Amazon, offres…)
   const [type, setType] = useState(() => sessionStorage.getItem('disc-type') || 'movie')
   const [allPlatforms, setAllPlatforms] = useState(false)
   const [browse, setBrowse] = useState('tendances')
@@ -30,7 +32,7 @@ export function Discover() {
     sessionStorage.setItem('disc-type', t)
   }
 
-  const mine = platforms?.length && !allPlatforms ? platforms : []
+  const mine = platforms?.length && !allPlatforms ? myIds || platforms : []
   const libKeys = useMemo(() => new Map((library || []).map((t) => [t.key, t])), [library])
   const genresLiked = library ? topGenres(library, type, 3) : []
   const seeds = library ? favoriteSeeds(library.filter((t) => t.type === type), 2) : []
@@ -78,6 +80,7 @@ export function Discover() {
         subtitle={resultYear(r)}
         path={r.poster_path}
         badge={inLib?.views.length ? 'Vu' : null}
+        overlay={<PosterProviders type={t} id={r.id} myIds={myIds || []} />}
         onClick={() => go(`titre/${t}/${r.id}`)}
       />
     )

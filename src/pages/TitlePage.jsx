@@ -1,16 +1,16 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Header } from '../components/Header.jsx'
 import { Poster } from '../components/Poster.jsx'
 import { Sheet, DateChoiceSheet } from '../components/Sheet.jsx'
 import { ListsSheet } from '../components/ListsSheet.jsx'
 import { EpisodeRow } from '../components/EpisodeRow.jsx'
-import { WhereToWatch } from '../components/Providers.jsx'
+import { WhereToWatch, useMyPlatformIds } from '../components/Providers.jsx'
 import { IconPlus, IconMinus, IconList, IconTrash, IconTicket, IconChevron, IconBookmark, IconCheck } from '../components/Icons.jsx'
 import { db, titleKey, today } from '../lib/db.js'
 import { tmdb, img } from '../lib/tmdb.js'
-import { useSetting, usePlatforms, go } from '../lib/hooks.js'
-import { toTitle, syncTitle, addView, removeLastView, markSeason, markSeries, setAbandoned, setCinema, setViewDate, removeTitle } from '../lib/actions.js'
+import { useSetting, go } from '../lib/hooks.js'
+import { toTitle, syncTitle, addView, removeLastView, markSeason, markSeries, setAbandoned, setCinema, setViewDate, removeTitle, removeViews, unwatch, restoreViews } from '../lib/actions.js'
 import { seriesProgress, airedEpisodes, countByEpisode, epKey, epLabel, STATUS_LABELS, formatDuration, movieStatus } from '../lib/progress.js'
 import { frDate } from '../lib/format.js'
 
@@ -22,10 +22,11 @@ export function TitlePage({ type, id }) {
   const title = useLiveQuery(() => db.titles.get(key), [key])
   const views = useLiveQuery(() => db.views.where('titleKey').equals(key).toArray(), [key])
   const antiSpoiler = useSetting('antiSpoiler', true)
-  const platforms = usePlatforms() || []
+  const platforms = useMyPlatformIds() || []
   const [details, setDetails] = useState(null)
   const [error, setError] = useState(null)
-  const [sheet, setSheet] = useState(null) // 'lists' | 'delete' | 'series' | {season: n}
+  const [sheet, setSheet] = useState(null) // 'lists' | 'delete' | 'series' | {season: n} | {remove: 'series' | n}
+  const [undo, setUndo] = useState(null) // {label, run} : action annulable après un ajout ou un retrait groupé
 
   // Détails TMDB (résumé, casting) ; met aussi à jour la fiche si elle est ancienne
   useEffect(() => {
@@ -159,10 +160,24 @@ export function TitlePage({ type, id }) {
           setSheet(null)
           const date = choice === 'today' ? today() : null
           await ensure()
-          if (s === 'series') await markSeries(key, date)
-          else await markSeason(key, s.season, date)
+          const ids = s === 'series' ? await markSeries(key, date) : await markSeason(key, s.season, date)
+          setUndo({ label: s === 'series' ? 'Série marquée vue' : `Saison ${s.season} marquée vue`, run: () => removeViews(ids) })
         }}
       />
+
+      <RemoveSheet
+        target={sheet?.remove}
+        onClose={() => setSheet(null)}
+        onChoose={async (mode) => {
+          const target = sheet.remove
+          setSheet(null)
+          const rows = await unwatch(key, target === 'series' ? null : target, mode)
+          const what = target === 'series' ? 'la série' : `la saison ${target}`
+          setUndo({ label: mode === 'all' ? `${what[0].toUpperCase()}${what.slice(1)} remise à zéro` : `Un visionnage retiré sur ${what}`, run: () => restoreViews(rows) })
+        }}
+      />
+
+      <UndoBar undo={undo} onDone={() => setUndo(null)} />
 
       <p className="credit muted small">Données fournies par TMDB</p>
     </>
@@ -277,6 +292,11 @@ function SeriesBlock({ info, inLibrary, views, ensure, antiSpoiler, openSheet })
           </button>
         )}
         {inLibrary && views.length > 0 && (
+          <button className="btn" onClick={() => openSheet({ remove: 'series' })}>
+            <IconMinus size={16} /> Retirer…
+          </button>
+        )}
+        {inLibrary && views.length > 0 && (
           <button className="btn btn-ghost" onClick={() => setAbandoned(info.key, !info.abandoned)}>
             {info.abandoned ? 'Reprendre la série' : 'Abandonner'}
           </button>
@@ -296,6 +316,7 @@ function SeriesBlock({ info, inLibrary, views, ensure, antiSpoiler, openSheet })
             antiSpoiler={antiSpoiler}
             ensure={ensure}
             onMarkSeason={() => openSheet({ season: s.n })}
+            onRemoveSeason={() => openSheet({ remove: s.n })}
           />
         ))}
       </div>
@@ -303,7 +324,7 @@ function SeriesBlock({ info, inLibrary, views, ensure, antiSpoiler, openSheet })
   )
 }
 
-function Season({ info, season, open, onToggle, counts, aired, antiSpoiler, ensure, onMarkSeason }) {
+function Season({ info, season, open, onToggle, counts, aired, antiSpoiler, ensure, onMarkSeason, onRemoveSeason }) {
   const [episodes, setEpisodes] = useState(null)
   const airedHere = [...aired].filter((k) => k.startsWith(`${season.n}-`))
   const seenHere = airedHere.filter((k) => (counts.get(k) || 0) > 0).length
@@ -329,6 +350,11 @@ function Season({ info, season, open, onToggle, counts, aired, antiSpoiler, ensu
             {seenHere}/{airedHere.length || season.count}
           </span>
         </button>
+        {seenHere > 0 && (
+          <button className="mini-btn" onClick={onRemoveSeason} aria-label={`Retirer des visionnages de la saison ${season.n}`}>
+            <IconMinus size={14} />
+          </button>
+        )}
         {airedHere.length > 0 && (
           <button className={`btn btn-small ${seenHere === airedHere.length ? 'btn-ghost' : ''}`} onClick={onMarkSeason}>
             {seenHere === airedHere.length ? 'Revue' : 'Saison vue'}
@@ -357,6 +383,53 @@ function Season({ info, season, open, onToggle, counts, aired, antiSpoiler, ensu
           })}
         </div>
       )}
+    </div>
+  )
+}
+
+// Retrait groupé : −1 sur chaque épisode vu, ou remise à zéro (série ou saison)
+function RemoveSheet({ target, onClose, onChoose }) {
+  const open = target !== undefined && target !== null
+  const what = target === 'series' ? 'la série' : `la saison ${target}`
+  return (
+    <Sheet open={open} onClose={onClose} title={`Retirer des visionnages de ${what}`}>
+      <div className="sheet-actions">
+        <button className="btn" onClick={() => onChoose('one')}>
+          Retirer un visionnage de chaque épisode
+        </button>
+        <button className="btn btn-danger" onClick={() => onChoose('all')}>
+          Tout remettre à zéro
+        </button>
+        <button className="btn btn-ghost" onClick={onClose}>
+          Annuler
+        </button>
+      </div>
+    </Sheet>
+  )
+}
+
+// Bandeau « Annuler » affiché quelques secondes après une action groupée
+function UndoBar({ undo, onDone }) {
+  const done = useRef(onDone)
+  done.current = onDone
+  useEffect(() => {
+    if (!undo) return
+    const t = setTimeout(() => done.current(), 8000)
+    return () => clearTimeout(t)
+  }, [undo])
+  if (!undo) return null
+  return (
+    <div className="undo-bar" role="status">
+      <span>{undo.label}</span>
+      <button
+        className="link"
+        onClick={async () => {
+          await undo.run()
+          onDone()
+        }}
+      >
+        Annuler
+      </button>
     </div>
   )
 }

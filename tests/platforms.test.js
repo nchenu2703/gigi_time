@@ -1,0 +1,37 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { brandOf, expandPlatforms, streamingOf } from '../src/lib/platforms.js'
+
+const providers = [
+  { provider_id: 531, provider_name: 'Paramount Plus' },
+  { provider_id: 582, provider_name: 'Paramount+ Amazon Channel' },
+  { provider_id: 1899, provider_name: 'HBO Max' },
+  { provider_id: 1825, provider_name: 'HBO Max Amazon Channel' },
+  { provider_id: 8, provider_name: 'Netflix' },
+  { provider_id: 119, provider_name: 'Amazon Prime Video' }
+]
+
+test('marque commune aux variantes', () => {
+  assert.equal(brandOf('Paramount+ Amazon Channel'), 'paramount')
+  assert.equal(brandOf('HBO Max'), 'hbo')
+  assert.equal(brandOf('Canal+'), 'canal')
+})
+
+test('cocher Paramount+ inclut ses variantes, pas Prime Video', () => {
+  assert.deepEqual(expandPlatforms([531], providers).sort((a, b) => a - b), [531, 582])
+  assert.deepEqual(expandPlatforms([], providers), [])
+})
+
+test('streaming seulement, une icône par marque, les miennes d’abord', () => {
+  const fr = {
+    flatrate: [
+      { provider_id: 8, provider_name: 'Netflix', display_priority: 1 },
+      { provider_id: 1825, provider_name: 'HBO Max Amazon Channel', display_priority: 40 },
+      { provider_id: 1899, provider_name: 'HBO Max', display_priority: 20 }
+    ],
+    buy: [{ provider_id: 2, provider_name: 'Apple TV Store', display_priority: 3 }]
+  }
+  const list = streamingOf(fr, [1899])
+  assert.deepEqual(list.map((p) => p.provider_id), [1899, 8])
+  assert.equal(streamingOf({ buy: fr.buy }).length, 0)
+})

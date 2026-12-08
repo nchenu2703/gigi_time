@@ -402,3 +402,21 @@ h1, h2, h3, p { margin: 0; }
 .poster-toggle.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .poster-toggle::after { content: ''; position: absolute; inset: -8px; } /* zone tactile plus grande */
 .sheet-toggle { background: var(--surface-2); }
+
+/* Bandeau « Annuler » */
+.undo-bar {
+  position: fixed; z-index: 45; left: 50%; transform: translateX(-50%);
+  bottom: calc(var(--tabbar) + var(--safe-bottom) + 12px); width: calc(100% - 32px); max-width: 420px;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px;
+  border-radius: 14px; background: #2b2e38; box-shadow: 0 10px 30px rgba(0, 0, 0, .5); animation: up .25s ease-out; font-size: 14px;
+}
+.undo-bar .link { font-size: 15px; }
+.season-head .mini-btn { flex: none; }
+.platform-picker { display: flex; flex-direction: column; gap: 12px; }
+
+/* Logos des plateformes sur les affiches (Découvrir) */
+.poster-providers { position: absolute; left: 4px; right: 4px; bottom: 4px; display: flex; gap: 3px; flex-wrap: wrap; pointer-events: none; }
+.poster-provider { display: grid; place-items: center; border-radius: 6px; padding: 1px; background: rgba(14, 15, 19, .7); }
+.poster-provider .provider-logo { border-radius: 5px; }
+.poster-provider.mine { background: var(--accent); }
+.poster-provider.more { min-width: 24px; height: 24px; font-size: 10px; font-weight: 800; color: var(--text); }

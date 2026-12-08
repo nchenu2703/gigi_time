@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Header, Empty } from '../components/Header.jsx'
 import { Poster, PosterCard } from '../components/Poster.jsx'
-import { IconCheck, IconChevron } from '../components/Icons.jsx'
+import { IconCheck, IconChevron, IconSearch } from '../components/Icons.jsx'
 import { useLibrary, useSagas, useEvents, useAsync, go } from '../lib/hooks.js'
 import { addView, quickWatched } from '../lib/actions.js'
 import { epLabel } from '../lib/progress.js'
@@ -45,6 +45,9 @@ export function Home() {
   return (
     <>
       <Header title="Gigi time" />
+      <button className="search-trigger" onClick={() => go('recherche')}>
+        <IconSearch size={18} /> Rechercher un film ou une série
+      </button>
       {library.length === 0 && (
         <Empty title="Ta bibliothèque est vide">
           <p>Ajoute ce que tu as déjà vu pour retrouver tes séries en cours ici.</p>

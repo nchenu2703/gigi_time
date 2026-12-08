@@ -14,12 +14,14 @@ export function Poster({ path, name, size = 'w342', className = '', children }) 
 
 // Carte cliquable : affiche + titre + sous-titre.
 // toggle (facultatif) : petit bouton sur l'affiche, ex. « Vu au ciné » {on, onToggle, label, icon}
-export function PosterCard({ title, subtitle, path, onClick, badge, progress, toggle }) {
+// overlay (facultatif) : contenu affiché par-dessus l'affiche (ex. logos des plateformes)
+export function PosterCard({ title, subtitle, path, onClick, badge, progress, toggle, overlay }) {
   return (
     <div className="poster-card-wrap">
       <button className="poster-card" onClick={onClick}>
         <Poster path={path} name={title}>
           {badge && <span className="poster-badge">{badge}</span>}
+          {overlay}
           {progress != null && (
             <span className="poster-progress">
               <span style={{ width: `${progress}%` }} />

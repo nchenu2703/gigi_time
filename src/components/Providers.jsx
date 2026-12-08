@@ -1,7 +1,8 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { img, tmdb } from '../lib/tmdb.js'
-import { useAsync } from '../lib/hooks.js'
+import { useAsync, usePlatforms } from '../lib/hooks.js'
 import { setSetting } from '../lib/db.js'
+import { norm, expandPlatforms, streamingOf, MAIN_IDS } from '../lib/platforms.js'
 import { IconCheck } from './Icons.jsx'
 
 // Logo d'une plateforme (repli : initiales)
@@ -32,37 +33,52 @@ export function useFrProviders() {
   }, [])
 }
 
+// Plateformes cochées, variantes comprises (pour filtrer les suggestions et « Où regarder »)
+export function useMyPlatformIds() {
+  const selected = usePlatforms()
+  const { data: providers } = useFrProviders()
+  return useMemo(() => (selected ? expandPlatforms(selected, providers || []) : undefined), [selected, providers])
+}
+
 // GT-21 : choix des plateformes (réglages et premier lancement)
-export function PlatformPicker({ selected = [], limit = 36 }) {
+export function PlatformPicker({ selected = [] }) {
   const { data: providers, error } = useFrProviders()
-  const list = useMemo(() => {
-    if (!providers) return []
-    // Les plateformes déjà cochées restent visibles même hors des premières
-    const top = providers.slice(0, limit)
-    const extra = providers.filter((p) => selected.includes(p.provider_id) && !top.includes(p))
-    return [...top, ...extra]
-  }, [providers, selected, limit])
+  const [query, setQuery] = useState('')
+
+  const { main, others } = useMemo(() => {
+    if (!providers) return { main: [], others: [] }
+    const byId = new Map(providers.map((p) => [p.provider_id, p]))
+    const main = MAIN_IDS.map((id) => byId.get(id)).filter(Boolean)
+    // Les autres plateformes déjà cochées restent visibles
+    main.push(...providers.filter((p) => selected.includes(p.provider_id) && !MAIN_IDS.includes(p.provider_id)))
+    const q = norm(query.trim())
+    const others = q ? providers.filter((p) => !main.includes(p) && norm(p.provider_name).includes(q)).slice(0, 24) : []
+    return { main, others }
+  }, [providers, selected, query])
 
   const toggle = (id) => setSetting('platforms', selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id])
 
   if (error) return <p className="error">Liste des plateformes indisponible.</p>
   if (!providers) return <p className="muted small">Chargement…</p>
+  const tile = (p) => {
+    const on = selected.includes(p.provider_id)
+    return (
+      <button key={p.provider_id} className={`platform ${on ? 'on' : ''}`} onClick={() => toggle(p.provider_id)} aria-pressed={on}>
+        <ProviderLogo p={p} size={52} />
+        {on && (
+          <span className="platform-check">
+            <IconCheck size={14} />
+          </span>
+        )}
+        <span className="platform-name">{p.provider_name}</span>
+      </button>
+    )
+  }
   return (
-    <div className="platforms">
-      {list.map((p) => {
-        const on = selected.includes(p.provider_id)
-        return (
-          <button key={p.provider_id} className={`platform ${on ? 'on' : ''}`} onClick={() => toggle(p.provider_id)} aria-pressed={on}>
-            <ProviderLogo p={p} size={52} />
-            {on && (
-              <span className="platform-check">
-                <IconCheck size={14} />
-              </span>
-            )}
-            <span className="platform-name">{p.provider_name}</span>
-          </button>
-        )
-      })}
+    <div className="platform-picker">
+      <div className="platforms">{main.map(tile)}</div>
+      <input className="input" type="search" placeholder="Autre plateforme (ex. TF1+, OCS, France TV…)" value={query} onChange={(e) => setQuery(e.target.value)} />
+      {query.trim().length > 0 && (others.length ? <div className="platforms">{others.map(tile)}</div> : <p className="muted small">Aucune plateforme trouvée.</p>)}
     </div>
   )
 }
@@ -104,4 +120,44 @@ function ProviderRow({ label, list, platforms }) {
 function dedupe(list) {
   const seen = new Set()
   return list.filter((p) => (seen.has(p.provider_id) ? false : seen.add(p.provider_id)))
+}
+
+// Icônes des plateformes de streaming sur une affiche (sans achat ni location).
+// Chargées seulement quand l'affiche apparaît à l'écran, puis gardées en cache.
+export function PosterProviders({ type, id, myIds = [], max = 3 }) {
+  const ref = useRef(null)
+  const [visible, setVisible] = useState(false)
+  const [list, setList] = useState(null)
+
+  useEffect(() => {
+    const el = ref.current
+    if (!el || visible) return
+    const io = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && setVisible(true), { rootMargin: '200px' })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [visible])
+
+  useEffect(() => {
+    if (!visible) return
+    let alive = true
+    tmdb
+      .watchProviders(type, id)
+      .then((d) => alive && setList(d?.results?.FR || null))
+      .catch(() => alive && setList(null))
+    return () => {
+      alive = false
+    }
+  }, [visible, type, id])
+
+  const items = streamingOf(list, myIds)
+  return (
+    <span ref={ref} className="poster-providers">
+      {items.slice(0, max).map((p) => (
+        <span key={p.provider_id} className={`poster-provider ${p.mine ? 'mine' : ''}`}>
+          <ProviderLogo p={p} size={22} />
+        </span>
+      ))}
+      {items.length > max && <span className="poster-provider more">+{items.length - max}</span>}
+    </span>
+  )
 }

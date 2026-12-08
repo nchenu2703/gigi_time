@@ -129,6 +129,7 @@ export function demoFetch(path, params = {}) {
     if (Number(params.page || 1) > 1) return { results: [] }
     return { results: asResult().filter((r) => r.media_type === m[1]) }
   }
+  if ((m = path.match(/^\/(movie|tv)\/(\d+)\/watch\/providers$/))) return demoWhere(m[2])
   if ((m = path.match(/^\/(movie|tv)\/(\d+)\/recommendations$/))) {
     return { results: asResult().filter((r) => r.media_type === m[1] && r.id !== Number(m[2])) }
   }

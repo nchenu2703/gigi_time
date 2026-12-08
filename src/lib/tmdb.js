@@ -64,6 +64,8 @@ export const tmdb = {
   popularMovies: () => request('/movie/popular', {}, TTL.list),
   popularTv: () => request('/tv/popular', {}, TTL.list),
   upcomingMovies: (page = 1) => request('/movie/upcoming', { page }, TTL.list),
+  // Où regarder un titre (sans le reste de la fiche) : pour les affiches de Découvrir
+  watchProviders: (type, id) => request(`/${type}/${id}/watch/providers`, {}, TTL.details),
   recommendations: (type, id) => request(`/${type}/${id}/recommendations`, {}, TTL.list),
   genres: (type) => request(`/genre/${type}/list`, {}, 7 * 24 * HOUR),
   // Plateformes de streaming disponibles en France
