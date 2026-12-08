@@ -3,10 +3,10 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { Header, Empty } from '../components/Header.jsx'
 import { PosterCard } from '../components/Poster.jsx'
 import { Sheet } from '../components/Sheet.jsx'
-import { IconSearch, IconPlus, IconChevron } from '../components/Icons.jsx'
+import { IconSearch, IconPlus, IconChevron, IconTicket } from '../components/Icons.jsx'
 import { useLibrary, go } from '../lib/hooks.js'
 import { db } from '../lib/db.js'
-import { createList } from '../lib/actions.js'
+import { createList, setCinema as saveCinema } from '../lib/actions.js'
 import { STATUS_LABELS } from '../lib/progress.js'
 
 const SEGMENTS = [
@@ -155,8 +155,13 @@ export function Library() {
                   path={t.poster}
                   onClick={() => go(`titre/${t.type}/${t.tmdbId}`)}
                   subtitle={subtitleOf(t)}
-                  badge={t.count > 1 ? `×${t.count}` : t.cinema ? 'Ciné' : null}
+                  badge={t.count > 1 ? `×${t.count}` : null}
                   progress={t.type === 'tv' && t.status === 'en_cours' ? t.progress.percent : null}
+                  toggle={
+                    t.type === 'movie' && t.views.length > 0
+                      ? { on: !!t.cinema, onToggle: () => saveCinema(t.key, !t.cinema), label: t.cinema ? 'Vu au ciné (retirer)' : 'Marquer vu au ciné', icon: <IconTicket size={16} /> }
+                      : null
+                  }
                 />
               ))}
             </div>

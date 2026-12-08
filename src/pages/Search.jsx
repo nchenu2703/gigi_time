@@ -6,7 +6,7 @@ import { DateChoiceSheet } from '../components/Sheet.jsx'
 import { IconSearch, IconCheck, IconBookmark } from '../components/Icons.jsx'
 import { searchTitles, resultName, resultYear } from '../lib/tmdb.js'
 import { db, titleKey, today } from '../lib/db.js'
-import { addTitle, quickWatched } from '../lib/actions.js'
+import { addTitle, quickWatched, setCinema } from '../lib/actions.js'
 import { go } from '../lib/hooks.js'
 
 // GT-11 : recherche TMDB, ajout en un geste, « Vu en entier » depuis les résultats
@@ -114,10 +114,14 @@ export function Search() {
         open={!!pending}
         label={pending ? resultName(pending) : ''}
         onClose={() => setPending(null)}
-        onChoose={(choice) => {
+        withCinema={pending?.media_type === 'movie'}
+        onChoose={(choice, { cinema }) => {
           const r = pending
           setPending(null)
-          run(r, () => quickWatched(r.media_type, r.id, choice === 'today' ? today() : null))
+          run(r, async () => {
+            const t = await quickWatched(r.media_type, r.id, choice === 'today' ? today() : null)
+            if (cinema) await setCinema(t.key, true)
+          })
         }}
       />
     </>

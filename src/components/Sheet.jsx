@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 // Panneau qui monte du bas de l'écran (choix, listes, confirmations)
@@ -27,16 +27,27 @@ export function Sheet({ open, onClose, title, children }) {
   )
 }
 
-// Choix de la date d'un visionnage groupé : aujourd'hui ou date inconnue
-export function DateChoiceSheet({ open, onClose, onChoose, label }) {
+// Choix de la date d'un visionnage groupé : aujourd'hui ou date inconnue.
+// withCinema : propose aussi « Vu au ciné » (films) ; onChoose(choix, {cinema})
+export function DateChoiceSheet({ open, onClose, onChoose, label, withCinema = false }) {
+  const [cinema, setCinema] = useState(false)
+  useEffect(() => {
+    if (open) setCinema(false)
+  }, [open])
   return (
     <Sheet open={open} onClose={onClose} title={label}>
+      {withCinema && (
+        <label className="toggle-row sheet-toggle">
+          <span>Vu au ciné</span>
+          <input type="checkbox" className="switch" checked={cinema} onChange={(e) => setCinema(e.target.checked)} />
+        </label>
+      )}
       <p className="muted small">Quand l'as-tu vu ?</p>
       <div className="sheet-actions">
-        <button className="btn btn-primary" onClick={() => onChoose('today')}>
+        <button className="btn btn-primary" onClick={() => onChoose('today', { cinema })}>
           Aujourd'hui
         </button>
-        <button className="btn" onClick={() => onChoose(null)}>
+        <button className="btn" onClick={() => onChoose(null, { cinema })}>
           Il y a un moment (date inconnue)
         </button>
         <button className="btn btn-ghost" onClick={onClose}>
