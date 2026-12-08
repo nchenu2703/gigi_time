@@ -18,21 +18,40 @@ async function twoPages(load) {
   return pages.flatMap((p) => p?.results || []).filter((r) => (seen.has(r.id) ? false : seen.add(r.id)))
 }
 
-// GT-25 : « Ce soir ? » et exploration
+// GT-25 : Découvrir — films, séries et ciné
 export function Discover() {
+  const [type, setType] = useState(() => sessionStorage.getItem('disc-type') || 'movie')
+  const pick = (t) => {
+    setType(t)
+    sessionStorage.setItem('disc-type', t)
+  }
+  return (
+    <>
+      <Header title="Découvrir" />
+      <div className="segments">
+        <button className={type === 'movie' ? 'active' : ''} onClick={() => pick('movie')}>
+          Films
+        </button>
+        <button className={type === 'tv' ? 'active' : ''} onClick={() => pick('tv')}>
+          Séries
+        </button>
+        <button className={type === 'cine' ? 'active' : ''} onClick={() => pick('cine')}>
+          Ciné
+        </button>
+      </div>
+      {type === 'cine' ? <CinemaTab /> : <DiscoverTitles key={type} type={type} />}
+    </>
+  )
+}
+
+// « Ce soir ? », recommandations et exploration, pour les films ou les séries
+function DiscoverTitles({ type }) {
   const library = useLibrary()
   const platforms = usePlatforms()
   const nowPlaying = useNowPlaying()
   const myIds = useMyPlatformIds() // plateformes cochées + leurs variantes (chaînes Amazon, offres…)
-  const [type, setType] = useState(() => sessionStorage.getItem('disc-type') || 'movie')
   const [allPlatforms, setAllPlatforms] = useState(false)
   const [browse, setBrowse] = useState('tendances')
-
-  const pickType = (t) => {
-    setType(t)
-    setBrowse('tendances')
-    sessionStorage.setItem('disc-type', t)
-  }
 
   const mine = platforms?.length && !allPlatforms ? myIds || platforms : []
   const libKeys = useMemo(() => new Map((library || []).map((t) => [t.key, t])), [library])
@@ -122,16 +141,6 @@ export function Discover() {
 
   return (
     <>
-      <Header title="Découvrir" />
-      <div className="segments">
-        <button className={type === 'movie' ? 'active' : ''} onClick={() => pickType('movie')}>
-          Films
-        </button>
-        <button className={type === 'tv' ? 'active' : ''} onClick={() => pickType('tv')}>
-          Séries
-        </button>
-      </div>
-
       {platforms?.length > 0 ? (
         <label className="toggle-row slim">
           <span>
@@ -196,6 +205,72 @@ export function Discover() {
       {(explore.loading || checking) && <p className="muted center">Chargement…</p>}
       {explore.data && !checking && exploreList.length === 0 && <Empty title="Aucun résultat">Essaie d'afficher tout le catalogue.</Empty>}
       <div className="grid">{exploreList.map(card)}</div>
+    </>
+  )
+}
+
+// Encart Ciné : films à l'affiche en France (dans ses genres d'abord) et prochaines sorties en salles
+function CinemaTab() {
+  const library = useLibrary()
+  const libKeys = useMemo(() => new Map((library || []).map((t) => [t.key, t])), [library])
+  const genresLiked = library ? topGenres(library, 'movie', 3) : []
+  const now = today()
+
+  const playing = useAsync(async () => {
+    const pages = await Promise.all([1, 2, 3].map((p) => tmdb.nowPlaying(p).catch(() => null)))
+    const seen = new Set()
+    return pages
+      .flatMap((p) => p?.results || [])
+      .filter((m) => (seen.has(m.id) ? false : seen.add(m.id)))
+      .sort((a, b) => (b.popularity || 0) - (a.popularity || 0))
+  }, [])
+
+  const upcoming = useAsync(async () => {
+    const pages = await Promise.all([1, 2, 3].map((p) => tmdb.upcomingMovies(p).catch(() => null)))
+    const seen = new Set()
+    return pages
+      .flatMap((p) => p?.results || [])
+      .filter((m) => m.release_date > now && (seen.has(m.id) ? false : seen.add(m.id)))
+      .sort((a, b) => a.release_date.localeCompare(b.release_date))
+  }, [now])
+
+  const all = playing.data || []
+  const forYou = genresLiked.length ? all.filter((m) => (m.genre_ids || []).some((g) => genresLiked.includes(g)) && !libKeys.get(`movie-${m.id}`)?.views.length).slice(0, 12) : []
+
+  const card = (m, status) => (
+    <PosterCard
+      key={m.id}
+      title={m.title}
+      subtitle={status === 'soon' ? null : resultYear(m)}
+      path={m.poster_path}
+      badge={libKeys.get(`movie-${m.id}`)?.views.length ? 'Vu' : null}
+      overlay={<PosterOverlay status={status} releaseDate={m.release_date} />}
+      onClick={() => go(`titre/movie/${m.id}`)}
+    />
+  )
+
+  return (
+    <>
+      {forYou.length > 0 && (
+        <section className="section">
+          <h2 className="section-title">À l'affiche, pour toi</h2>
+          <div className="hscroll wide">{forYou.map((m) => card(m, 'cinema'))}</div>
+        </section>
+      )}
+
+      {(upcoming.data || []).length > 0 && (
+        <section className="section">
+          <h2 className="section-title">Prochainement en salles</h2>
+          <div className="hscroll">{upcoming.data.slice(0, 20).map((m) => card(m, 'soon'))}</div>
+        </section>
+      )}
+
+      <section className="section">
+        <h2 className="section-title">Tous les films à l'affiche</h2>
+        {playing.loading && !playing.data && <p className="muted small">Chargement…</p>}
+        {playing.data && all.length === 0 && <p className="muted small">Aucun film à l'affiche trouvé.</p>}
+      </section>
+      <div className="grid">{all.map((m) => card(m, 'cinema'))}</div>
     </>
   )
 }
