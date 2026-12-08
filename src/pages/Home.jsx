@@ -1,38 +1,41 @@
 import { useMemo, useState } from 'react'
 import { Header, Empty } from '../components/Header.jsx'
 import { Poster, PosterCard } from '../components/Poster.jsx'
-import { IconCheck } from '../components/Icons.jsx'
-import { useLibrary, go } from '../lib/hooks.js'
-import { addView } from '../lib/actions.js'
+import { IconCheck, IconChevron } from '../components/Icons.jsx'
+import { useLibrary, useSagas, useEvents, useAsync, go } from '../lib/hooks.js'
+import { addView, quickWatched } from '../lib/actions.js'
 import { epLabel } from '../lib/progress.js'
-import { daysUntil, countdown, frDate } from '../lib/format.js'
+import { countdown, frDate } from '../lib/format.js'
+import { sagaName } from '../lib/sagas.js'
+import { nextPerTitle } from '../lib/upcoming.js'
+import { topGenres } from '../lib/taste.js'
+import { tmdb } from '../lib/tmdb.js'
+import { today } from '../lib/db.js'
 
 export function Home() {
   const library = useLibrary()
+  const { data: sagas } = useSagas(library)
+  const { data: events } = useEvents(library, sagas)
   const [busy, setBusy] = useState(null)
 
   const inProgress = useMemo(
     () => (library || []).filter((t) => t.type === 'tv' && t.status === 'en_cours').sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || '')),
     [library]
   )
-
-  // Prochains épisodes connus des séries suivies (V2 : sagas et suggestions en plus)
-  const upcoming = useMemo(
-    () =>
-      (library || [])
-        .filter((t) => t.type === 'tv' && t.nextAir?.date && !t.abandoned && t.views.length > 0 && daysUntil(t.nextAir.date) >= 0)
-        .sort((a, b) => a.nextAir.date.localeCompare(b.nextAir.date)),
-    [library]
-  )
-
+  const sagasInProgress = useMemo(() => (sagas || []).filter((s) => s.status === 'en_cours'), [sagas])
+  const upcoming = useMemo(() => nextPerTitle(events || []).slice(0, 8), [events])
   const toWatch = useMemo(() => (library || []).filter((t) => t.status === 'a_voir').slice(0, 12), [library])
+  const suggestions = useUpcomingSuggestions(library)
 
   if (!library) return null
 
-  async function nextSeen(t) {
-    setBusy(t.key)
-    await addView(t.key, t.progress.next.s, t.progress.next.e, t.episodeRuntime)
-    setBusy(null)
+  async function run(key, fn) {
+    setBusy(key)
+    try {
+      await fn()
+    } finally {
+      setBusy(null)
+    }
   }
 
   return (
@@ -52,30 +55,36 @@ export function Home() {
         </Empty>
       )}
 
-      {inProgress.length > 0 && (
+      {(inProgress.length > 0 || sagasInProgress.length > 0) && (
         <section className="section">
           <h2 className="section-title">En cours</h2>
           <div className="cards">
             {inProgress.map((t) => (
-              <div key={t.key} className="progress-card">
-                <button className="progress-card-main" onClick={() => go(`titre/tv/${t.tmdbId}`)}>
-                  <Poster path={t.poster} name={t.name} size="w185" className="poster-sm" />
-                  <div className="progress-card-info">
-                    <span className="strong">{t.name}</span>
-                    <span className="muted small">
-                      À voir : {epLabel(t.progress.next)} · {t.progress.percent} %
-                    </span>
-                    <span className="bar">
-                      <span style={{ width: `${t.progress.percent}%` }} />
-                    </span>
-                  </div>
-                </button>
-                {t.progress.next && (
-                  <button className="round-btn" disabled={busy === t.key} onClick={() => nextSeen(t)} aria-label={`${epLabel(t.progress.next)} vu`}>
-                    <IconCheck />
-                  </button>
-                )}
-              </div>
+              <ProgressCard
+                key={t.key}
+                poster={t.poster}
+                name={t.name}
+                line={`À voir : ${epLabel(t.progress.next)}`}
+                percent={t.progress.percent}
+                onOpen={() => go(`titre/tv/${t.tmdbId}`)}
+                busy={busy === t.key}
+                checkLabel={t.progress.next ? `${epLabel(t.progress.next)} vu` : null}
+                onCheck={() => run(t.key, () => addView(t.key, t.progress.next.s, t.progress.next.e, t.episodeRuntime))}
+              />
+            ))}
+            {sagasInProgress.map((s) => (
+              <ProgressCard
+                key={`saga-${s.id}`}
+                poster={s.poster}
+                name={sagaName(s.name)}
+                tag="Saga"
+                line={`${s.seen}/${s.released} · À voir : ${s.next.title}`}
+                percent={Math.round((s.seen / s.released) * 100)}
+                onOpen={() => go(`titre/movie/${s.next.id}`)}
+                busy={busy === `saga-${s.id}`}
+                checkLabel={`${s.next.title} vu`}
+                onCheck={() => run(`saga-${s.id}`, () => quickWatched('movie', s.next.id, today()))}
+              />
             ))}
           </div>
         </section>
@@ -83,19 +92,35 @@ export function Home() {
 
       {upcoming.length > 0 && (
         <section className="section">
-          <h2 className="section-title">Prochaines sorties</h2>
+          <div className="row-between">
+            <h2 className="section-title">Prochaines sorties</h2>
+            <button className="link" onClick={() => go('calendrier')}>
+              Calendrier <IconChevron size={14} />
+            </button>
+          </div>
           <div className="rows">
-            {upcoming.map((t) => (
-              <button key={t.key} className="row" onClick={() => go(`titre/tv/${t.tmdbId}`)}>
-                <Poster path={t.poster} name={t.name} size="w92" className="poster-xs" />
+            {upcoming.map((e) => (
+              <button key={e.key} className="row" onClick={() => go(`titre/${e.type}/${e.tmdbId}`)}>
+                <Poster path={e.poster} name={e.name} size="w92" className="poster-xs" />
                 <span className="row-main">
-                  <span className="strong">{t.name}</span>
+                  <span className="strong">{e.name}</span>
                   <span className="muted small">
-                    {t.nextAir.e === 1 ? `Saison ${t.nextAir.s}` : epLabel(t.nextAir)} · {frDate(t.nextAir.date)}
+                    {e.label} · {frDate(e.date)}
                   </span>
                 </span>
-                <span className="pill">{countdown(t.nextAir.date)}</span>
+                <span className="pill">{countdown(e.date)}</span>
               </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {suggestions.length > 0 && (
+        <section className="section">
+          <h2 className="section-title">Bientôt au cinéma, pour toi</h2>
+          <div className="hscroll">
+            {suggestions.map((m) => (
+              <PosterCard key={m.id} title={m.title} subtitle={frDate(m.release_date)} path={m.poster_path} onClick={() => go(`titre/movie/${m.id}`)} />
             ))}
           </div>
         </section>
@@ -113,4 +138,47 @@ export function Home() {
       )}
     </>
   )
+}
+
+function ProgressCard({ poster, name, tag, line, percent, onOpen, onCheck, checkLabel, busy }) {
+  return (
+    <div className="progress-card">
+      <button className="progress-card-main" onClick={onOpen}>
+        <Poster path={poster} name={name} size="w185" className="poster-sm" />
+        <div className="progress-card-info">
+          <span className="strong">
+            {name} {tag && <span className="tag">{tag}</span>}
+          </span>
+          <span className="muted small ellipsis">
+            {line} · {percent} %
+          </span>
+          <span className="bar">
+            <span style={{ width: `${percent}%` }} />
+          </span>
+        </div>
+      </button>
+      {checkLabel && (
+        <button className="round-btn" disabled={busy} onClick={onCheck} aria-label={checkLabel}>
+          <IconCheck />
+        </button>
+      )}
+    </div>
+  )
+}
+
+// GT-23 : films à venir en France dans les genres qu'il regarde le plus
+function useUpcomingSuggestions(library) {
+  const genres = library ? topGenres(library, 'movie', 3) : []
+  const libKeys = new Set((library || []).map((t) => t.key))
+  const { data } = useAsync(async () => {
+    if (!library) return []
+    const pages = await Promise.all([1, 2, 3].map((p) => tmdb.upcomingMovies(p).catch(() => null)))
+    const seen = new Set()
+    return pages
+      .flatMap((p) => p?.results || [])
+      .filter((m) => m.release_date >= today() && !seen.has(m.id) && seen.add(m.id))
+      .filter((m) => !genres.length || (m.genre_ids || []).some((g) => genres.includes(g)))
+      .sort((a, b) => a.release_date.localeCompare(b.release_date))
+  }, [genres.join(','), !!library])
+  return (data || []).filter((m) => !libKeys.has(`movie-${m.id}`)).slice(0, 12)
 }

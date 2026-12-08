@@ -161,3 +161,36 @@ export async function toggleInList(listId, key) {
   const items = list.items || []
   await db.lists.update(listId, { items: items.includes(key) ? items.filter((k) => k !== key) : [...items, key] })
 }
+
+// --- Mise à jour en arrière-plan ---
+
+const DAY = 24 * 60 * 60 * 1000
+const ENDED = ['Ended', 'Canceled']
+let refreshing = false
+
+// Rafraîchit les séries suivies encore en production (nouvelles saisons, prochains épisodes)
+// et les films « À voir » pas encore sortis. Quelques titres par lancement, les plus anciens d'abord.
+export async function refreshStale(max = 15) {
+  if (refreshing) return 0
+  refreshing = true
+  try {
+    const now = Date.now()
+    const todayIso = new Date().toISOString().slice(0, 10)
+    const stale = (await db.titles.toArray())
+      .filter((t) => now - new Date(t.syncedAt || 0).getTime() > DAY)
+      .filter((t) => (t.type === 'tv' ? !t.abandoned && !ENDED.includes(t.showStatus) : !t.releaseDate || t.releaseDate >= todayIso))
+      .sort((a, b) => (a.syncedAt || '').localeCompare(b.syncedAt || ''))
+      .slice(0, max)
+    for (const t of stale) {
+      try {
+        await tmdb.invalidate(`/${t.type}/${t.tmdbId}?`)
+        await syncTitle(t.type, t.tmdbId)
+      } catch {
+        /* hors ligne : on réessaiera au prochain lancement */
+      }
+    }
+    return stale.length
+  } finally {
+    refreshing = false
+  }
+}

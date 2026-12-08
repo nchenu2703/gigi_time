@@ -4,10 +4,12 @@ import { useSetting, go } from '../lib/hooks.js'
 import { setSetting, db } from '../lib/db.js'
 import { tmdb } from '../lib/tmdb.js'
 import { exportData, importData } from '../lib/backup.js'
+import { PlatformPicker } from '../components/Providers.jsx'
 
 export function Settings() {
   const savedToken = useSetting('tmdbToken', '')
   const antiSpoiler = useSetting('antiSpoiler', true)
+  const platforms = useSetting('platforms', [])
   const [token, setToken] = useState(null)
   const [msg, setMsg] = useState(null)
   const fileRef = useRef(null)
@@ -46,6 +48,12 @@ export function Settings() {
     <>
       <Header back title="Réglages" right={<span />} />
       {msg && <p className={msg.ok ? 'notice' : 'error'}>{msg.text}</p>}
+
+      <section className="section">
+        <h2 className="section-title">Mes plateformes</h2>
+        <p className="muted small">Coche tes abonnements : les suggestions seront filtrées dessus et les fiches indiqueront où regarder.</p>
+        <PlatformPicker selected={platforms || []} />
+      </section>
 
       <section className="section">
         <h2 className="section-title">Affichage</h2>

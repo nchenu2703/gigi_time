@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { db } from './db.js'
+import { db, today } from './db.js'
 import { seriesProgress, movieStatus } from './progress.js'
+import { tmdb } from './tmdb.js'
+import { sagaProgress } from './sagas.js'
+import { buildEvents } from './upcoming.js'
 
 // --- Navigation par l'adresse (#/bibliotheque, #/titre/tv/1399…) ---
 // Le « # » évite les erreurs 404 sur GitHub Pages.
@@ -49,4 +52,48 @@ export function useSetting(key, fallback = null) {
   const row = useLiveQuery(async () => ({ value: (await db.settings.get(key))?.value }), [key])
   if (row === undefined) return undefined
   return row.value ?? fallback
+}
+
+// --- Données asynchrones (TMDB) ---
+
+// Exécute une fonction asynchrone quand ses dépendances changent. Renvoie {data, error, loading}.
+export function useAsync(fn, deps) {
+  const [state, setState] = useState({ data: undefined, error: null, loading: true })
+  useEffect(() => {
+    let alive = true
+    setState((s) => ({ ...s, loading: true }))
+    Promise.resolve()
+      .then(fn)
+      .then((data) => alive && setState({ data, error: null, loading: false }))
+      .catch((error) => alive && setState({ data: undefined, error, loading: false }))
+    return () => {
+      alive = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, deps)
+  return state
+}
+
+// Sagas commencées : progression calculée à partir des collections TMDB
+export function useSagas(library) {
+  const ids = [...new Set((library || []).filter((t) => t.type === 'movie' && t.collection && t.views.length).map((t) => t.collection.id))].sort()
+  const seen = (library || []).filter((t) => t.type === 'movie' && t.views.length).map((t) => t.tmdbId)
+  const key = ids.join(',') + '|' + seen.sort().join(',')
+  return useAsync(async () => {
+    if (!library) return undefined
+    const seenIds = new Set(seen)
+    const cols = await Promise.all(ids.map((id) => tmdb.collection(id).catch(() => null)))
+    return cols.filter(Boolean).map((c) => sagaProgress(c, seenIds, today()))
+  }, [key, !!library])
+}
+
+// Sorties à venir (épisodes, films de sagas, films « À voir »)
+export function useEvents(library, sagas) {
+  const key = (library || []).map((t) => `${t.key}:${t.nextAir?.date || ''}:${t.views.length}:${t.abandoned ? 1 : 0}`).join('|') + '|' + (sagas || []).map((s) => `${s.id}:${s.seen}`).join(',')
+  return useAsync(async () => (library && sagas ? buildEvents(library, sagas, today()) : undefined), [key, !!library, !!sagas])
+}
+
+// Plateformes cochées par l'utilisateur (ids TMDB)
+export function usePlatforms() {
+  return useSetting('platforms', [])
 }

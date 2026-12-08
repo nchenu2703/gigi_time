@@ -28,12 +28,25 @@ const shows = {
   1399: { name: 'Game of Thrones', first_air_date: '2011-04-17', genres: [G.sfFantasy, G.drame, G.actionAventure], episode_run_time: [57], seasons: [10, 10, 10, 10, 10, 10, 7, 6], last: [8, 6], next: null }
 }
 
+// Plateformes de démonstration (logos absents)
+const PROVIDERS = [
+  { provider_id: 8, provider_name: 'Netflix', logo_path: null, display_priorities: { FR: 1 } },
+  { provider_id: 119, provider_name: 'Amazon Prime Video', logo_path: null, display_priorities: { FR: 2 } },
+  { provider_id: 381, provider_name: 'Canal+', logo_path: null, display_priorities: { FR: 3 } },
+  { provider_id: 337, provider_name: 'Disney Plus', logo_path: null, display_priorities: { FR: 4 } }
+]
+
+function demoWhere(id) {
+  const p = PROVIDERS[Number(id) % PROVIDERS.length]
+  return { results: { FR: { link: 'https://www.themoviedb.org', flatrate: [p], rent: [PROVIDERS[1]] } } }
+}
+
 const overview = 'Résumé de démonstration. Ajoute ton jeton TMDB dans les réglages pour voir les vraies affiches et les vrais résumés.'
 
 function movieDetails(id) {
   const m = movies[id]
   if (!m) return null
-  return { id: Number(id), ...m, overview, poster_path: null, backdrop_path: null, credits: { cast: [] } }
+  return { id: Number(id), ...m, overview, poster_path: null, backdrop_path: null, credits: { cast: [] }, 'watch/providers': demoWhere(id) }
 }
 
 function tvDetails(id) {
@@ -52,7 +65,8 @@ function tvDetails(id) {
     seasons: t.seasons.map((count, i) => ({ season_number: i + 1, episode_count: count, name: `Saison ${i + 1}` })),
     last_episode_to_air: { season_number: t.last[0], episode_number: t.last[1] },
     next_episode_to_air: t.next ? { season_number: t.next[0], episode_number: t.next[1], air_date: t.next[2] } : null,
-    credits: { cast: [] }
+    credits: { cast: [] },
+    'watch/providers': demoWhere(id)
   }
 }
 
@@ -104,9 +118,19 @@ export function demoFetch(path, params = {}) {
   }
   if (path.startsWith('/trending/') || path.endsWith('/popular')) {
     const all = asResult()
-    if (path.startsWith('/movie')) return { results: all.filter((r) => r.media_type === 'movie') }
-    if (path.startsWith('/tv')) return { results: all.filter((r) => r.media_type === 'tv') }
+    if (path.startsWith('/movie') || path.startsWith('/trending/movie')) return { results: all.filter((r) => r.media_type === 'movie') }
+    if (path.startsWith('/tv') || path.startsWith('/trending/tv')) return { results: all.filter((r) => r.media_type === 'tv') }
     return { results: all }
+  }
+  if (path.startsWith('/watch/providers/')) return { results: PROVIDERS }
+  if (path.startsWith('/genre/')) return { genres: Object.values(G) }
+  if (path === '/movie/upcoming') return { results: [] }
+  if ((m = path.match(/^\/discover\/(movie|tv)$/))) {
+    if (Number(params.page || 1) > 1) return { results: [] }
+    return { results: asResult().filter((r) => r.media_type === m[1]) }
+  }
+  if ((m = path.match(/^\/(movie|tv)\/(\d+)\/recommendations$/))) {
+    return { results: asResult().filter((r) => r.media_type === m[1] && r.id !== Number(m[2])) }
   }
   if ((m = path.match(/^\/movie\/(\d+)$/))) return movieDetails(m[1])
   if ((m = path.match(/^\/tv\/(\d+)$/))) return tvDetails(m[1])

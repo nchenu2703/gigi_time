@@ -255,3 +255,46 @@ h1, h2, h3, p { margin: 0; }
 .pickable .poster { transition: transform .15s; }
 .pickable.on .poster { transform: scale(.94); outline: 3px solid var(--accent); outline-offset: 2px; }
 .pick-check { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(0, 0, 0, .45); color: var(--accent); }
+
+/* --- V2 --- */
+.link { display: inline-flex; align-items: center; gap: 2px; color: var(--accent); font-size: 14px; font-weight: 600; }
+.tag { display: inline-block; padding: 1px 7px; border-radius: 6px; background: rgba(255, 176, 32, .15); color: var(--accent); font-size: 11px; font-weight: 700; vertical-align: middle; white-space: nowrap; }
+.ellipsis { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hint { display: block; margin: 0 16px 12px; padding: 10px 12px; border-radius: 12px; background: rgba(255, 176, 32, .1); color: var(--accent); font-size: 13px; text-align: left; width: calc(100% - 32px); }
+.toggle-row.slim { margin: 0 16px 8px; padding: 10px 14px; }
+.small-title { font-size: 16px; }
+.filters.flush { padding: 0; margin: 0 -16px; padding: 0 16px; }
+.hscroll.wide { grid-auto-columns: 140px; }
+.row.continue { border-radius: var(--radius); background: var(--surface); border: 0; }
+
+/* Plateformes */
+.provider-logo { display: grid; place-items: center; flex: none; border-radius: 10px; overflow: hidden; background: var(--surface-2); font-size: 11px; font-weight: 800; color: var(--muted); }
+.provider-logo img { width: 100%; height: 100%; object-fit: cover; }
+.provider-logo.dim { opacity: .4; }
+.platforms { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 12px 8px; }
+.platform { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 2px; border-radius: 12px; }
+.platform .provider-logo { transition: transform .15s; }
+.platform.on .provider-logo { outline: 3px solid var(--accent); outline-offset: 2px; }
+.platform-check { position: absolute; top: 2px; right: 8px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--accent-ink); }
+.platform-name { font-size: 11px; line-height: 1.2; text-align: center; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.platform.on .platform-name { color: var(--text); }
+.where { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: var(--radius); background: var(--surface); }
+.where-mine { display: flex; align-items: center; gap: 6px; color: var(--ok); font-weight: 600; font-size: 14px; }
+.provider-row { display: flex; flex-direction: column; gap: 6px; }
+.provider-logos { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* Calendrier */
+.month-nav { display: flex; align-items: center; justify-content: space-between; padding: 0 16px 8px; text-transform: capitalize; }
+.month { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; padding: 0 12px 8px; }
+.weekday { text-align: center; font-size: 11px; color: var(--muted); font-weight: 700; padding-bottom: 2px; }
+.day { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; min-height: 64px; padding: 4px 2px; border-radius: 10px; background: var(--surface); }
+.day.past { opacity: .45; }
+.day.today .day-num { background: var(--accent); color: var(--accent-ink); }
+.day.selected { outline: 2px solid var(--accent); }
+.day-num { font-size: 12px; font-weight: 700; min-width: 22px; height: 22px; line-height: 22px; border-radius: 99px; text-align: center; }
+.day-thumb { position: relative; width: 70%; max-width: 34px; }
+.day-thumb .poster { border-radius: 4px; }
+.day-thumb .poster-fallback { font-size: 0; }
+.day-more { position: absolute; right: -6px; bottom: -4px; padding: 0 4px; border-radius: 99px; background: var(--accent); color: var(--accent-ink); font-size: 10px; font-weight: 800; }
+.day-title { font-size: 16px; font-weight: 700; text-transform: capitalize; }
+.agenda .section { padding-bottom: 4px; }

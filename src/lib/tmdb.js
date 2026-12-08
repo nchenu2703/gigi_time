@@ -56,12 +56,29 @@ export const tmdb = {
   searchType: (type, query, page = 1) => request(`/search/${type}`, { query, page, include_adult: 'false' }, TTL.search),
   searchCollection: (query) => request('/search/collection', { query }, TTL.search),
   collection: (id) => request(`/collection/${id}`),
-  movie: (id) => request(`/movie/${id}`, { append_to_response: 'credits' }),
-  tv: (id) => request(`/tv/${id}`, { append_to_response: 'credits' }),
+  // « watch/providers » : où regarder en France (données JustWatch)
+  movie: (id) => request(`/movie/${id}`, { append_to_response: 'credits,watch/providers' }),
+  tv: (id) => request(`/tv/${id}`, { append_to_response: 'credits,watch/providers' }),
   season: (id, n) => request(`/tv/${id}/season/${n}`, {}, TTL.season),
-  trending: () => request('/trending/all/week', {}, TTL.list),
+  trending: (type = 'all') => request(`/trending/${type}/week`, {}, TTL.list),
   popularMovies: () => request('/movie/popular', {}, TTL.list),
   popularTv: () => request('/tv/popular', {}, TTL.list),
+  upcomingMovies: (page = 1) => request('/movie/upcoming', { page }, TTL.list),
+  recommendations: (type, id) => request(`/${type}/${id}/recommendations`, {}, TTL.list),
+  genres: (type) => request(`/genre/${type}/list`, {}, 7 * 24 * HOUR),
+  // Plateformes de streaming disponibles en France
+  providers: (type) => request(`/watch/providers/${type}`, { watch_region: 'FR' }, 7 * 24 * HOUR),
+  // Recherche par critères : plateformes, genres, tri
+  discover: (type, { providers = [], genres = [], sort = 'popularity.desc', page = 1, minVotes } = {}) => {
+    const params = { sort_by: sort, page, watch_region: 'FR' }
+    if (providers.length) {
+      params.with_watch_providers = providers.join('|')
+      params.with_watch_monetization_types = 'flatrate|free|ads'
+    }
+    if (genres.length) params.with_genres = genres.join('|')
+    if (minVotes) params['vote_count.gte'] = minVotes
+    return request(`/discover/${type}`, params, TTL.list)
+  },
   // Force le prochain appel à repasser par le réseau (ex. : rafraîchir une série)
   async invalidate(prefix) {
     await db.cache.filter((c) => c.url.includes(prefix)).delete()

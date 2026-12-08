@@ -5,10 +5,11 @@ import { Poster } from '../components/Poster.jsx'
 import { Sheet, DateChoiceSheet } from '../components/Sheet.jsx'
 import { ListsSheet } from '../components/ListsSheet.jsx'
 import { EpisodeRow } from '../components/EpisodeRow.jsx'
+import { WhereToWatch } from '../components/Providers.jsx'
 import { IconPlus, IconMinus, IconList, IconTrash, IconTicket, IconChevron, IconBookmark, IconCheck } from '../components/Icons.jsx'
 import { db, titleKey, today } from '../lib/db.js'
 import { tmdb, img } from '../lib/tmdb.js'
-import { useSetting, go } from '../lib/hooks.js'
+import { useSetting, usePlatforms, go } from '../lib/hooks.js'
 import { toTitle, syncTitle, addView, removeLastView, markSeason, markSeries, setAbandoned, setCinema, setViewDate, removeTitle } from '../lib/actions.js'
 import { seriesProgress, airedEpisodes, countByEpisode, epKey, epLabel, STATUS_LABELS, formatDuration, movieStatus } from '../lib/progress.js'
 import { frDate } from '../lib/format.js'
@@ -21,6 +22,7 @@ export function TitlePage({ type, id }) {
   const title = useLiveQuery(() => db.titles.get(key), [key])
   const views = useLiveQuery(() => db.views.where('titleKey').equals(key).toArray(), [key])
   const antiSpoiler = useSetting('antiSpoiler', true)
+  const platforms = usePlatforms() || []
   const [details, setDetails] = useState(null)
   const [error, setError] = useState(null)
   const [sheet, setSheet] = useState(null) // 'lists' | 'delete' | 'series' | {season: n}
@@ -85,6 +87,13 @@ export function TitlePage({ type, id }) {
         <MovieBlock info={info} inLibrary={!!title} views={views || []} ensure={ensure} />
       ) : (
         <SeriesBlock info={info} inLibrary={!!title} views={views || []} ensure={ensure} antiSpoiler={antiSpoiler} openSheet={setSheet} />
+      )}
+
+      {details && (
+        <section className="section">
+          <h2 className="section-title">Où regarder</h2>
+          <WhereToWatch data={details['watch/providers']} platforms={platforms} />
+        </section>
       )}
 
       {info.overview && (

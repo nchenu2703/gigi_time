@@ -4,7 +4,8 @@ import { IconCheck, IconSearch } from '../components/Icons.jsx'
 import { tmdb, searchTitles, resultName, resultYear } from '../lib/tmdb.js'
 import { setSetting, titleKey, getSetting } from '../lib/db.js'
 import { quickWatched } from '../lib/actions.js'
-import { go } from '../lib/hooks.js'
+import { go, usePlatforms } from '../lib/hooks.js'
+import { PlatformPicker } from '../components/Providers.jsx'
 
 // Premier lancement : bienvenue puis démarrage rapide (GT-18).
 // Le message de Noël personnalisé arrive en V3 (GT-29).
@@ -13,7 +14,33 @@ export function Onboarding() {
   useEffect(() => {
     getSetting('onboardingDone').then((done) => done && setStep('pick'))
   }, [])
-  return step === 'welcome' ? <Welcome onNext={() => setStep('pick')} /> : <QuickStart />
+  if (step === 'welcome') return <Welcome onNext={() => setStep('platforms')} />
+  if (step === 'platforms') return <Platforms onNext={() => setStep('pick')} />
+  return <QuickStart />
+}
+
+// GT-21 : choix des plateformes au premier lancement
+function Platforms({ onNext }) {
+  const platforms = usePlatforms() || []
+  return (
+    <div className="quickstart">
+      <header className="header">
+        <h1>Tes plateformes</h1>
+        <button className="btn btn-small btn-ghost" onClick={onNext}>
+          Passer
+        </button>
+      </header>
+      <p className="muted small pad">Coche tes abonnements : les suggestions seront choisies dedans. Tu pourras changer ça dans les réglages.</p>
+      <div className="pad">
+        <PlatformPicker selected={platforms} />
+      </div>
+      <div className="quickstart-bar">
+        <button className="btn btn-primary" onClick={onNext}>
+          {platforms.length ? `Continuer (${platforms.length})` : 'Continuer'}
+        </button>
+      </div>
+    </div>
+  )
 }
 
 function Welcome({ onNext }) {
