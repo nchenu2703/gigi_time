@@ -5,6 +5,7 @@ import { setSetting, db } from '../lib/db.js'
 import { tmdb } from '../lib/tmdb.js'
 import { exportData, importData } from '../lib/backup.js'
 import { PlatformPicker } from '../components/Providers.jsx'
+import { InstallGuide } from '../components/InstallGuide.jsx'
 
 export function Settings() {
   const savedToken = useSetting('tmdbToken', '')
@@ -78,6 +79,12 @@ export function Settings() {
           </button>
           <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={onImport} />
         </div>
+      </section>
+
+      <section className="section">
+        <h2 className="section-title">Installer l'appli</h2>
+        <p className="muted small">Pour l'avoir sur ton écran d'accueil, comme une vraie appli.</p>
+        <InstallGuide />
       </section>
 
       <section className="section">

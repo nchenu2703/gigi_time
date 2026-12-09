@@ -438,3 +438,9 @@ h1, h2, h3, p { margin: 0; }
 .medal.got { background: var(--c); opacity: 1; }
 .badge .bar span { background: var(--tier, var(--accent)); }
 .podium.ranks li::before { content: none; }
+
+/* Tutos d'installation */
+.tuto-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.tuto { margin: 0; padding: 0; list-style: none; counter-reset: s; display: flex; flex-direction: column; gap: 14px; }
+.tuto li { counter-increment: s; position: relative; padding-left: 40px; display: flex; flex-direction: column; gap: 2px; }
+.tuto li::before { content: counter(s); position: absolute; left: 0; top: 0; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--accent-ink); font-weight: 800; font-size: 14px; }
