@@ -23,14 +23,13 @@ export function Search() {
   const byKey = new Map((library || []).map((t) => [t.key, t]))
   // Vu : film vu au moins une fois ; série vue en entier (tous les épisodes sortis)
   const isSeen = (t) => !!t && (t.type === 'movie' ? t.views.length > 0 : t.progress.fullWatches >= 1)
-  const statusLine = (t) => {
-    if (!t) return null
-    if (t.type === 'movie') return t.views.length ? (t.views.length > 1 ? `Vu ${t.views.length} fois` : 'Vu') : 'À voir'
-    if (t.status === 'termine') return t.count > 1 ? `Terminée · vue ${t.count} fois` : 'Terminée'
-    if (t.status === 'a_voir') return 'À voir'
+  // Avancement d'une série commencée mais pas finie, affiché sous le bouton
+  const progressLine = (t) => {
+    if (!t || t.type !== 'tv' || !['en_cours', 'abandonnee'].includes(t.status)) return null
     const p = t.progress
-    return `${t.status === 'abandonnee' ? 'Abandonnée' : 'En cours'} · ${p.percent} %${p.next ? ` · à voir : ${epLabel(p.next)}` : ''}`
+    return `${t.status === 'abandonnee' ? 'Abandonnée · ' : ''}${p.percent} %${p.next ? ` · à voir ${epLabel(p.next)}` : ''}`
   }
+
 
   useEffect(() => {
     inputRef.current?.focus()
@@ -95,6 +94,7 @@ export function Search() {
           const t = byKey.get(k)
           const inLib = !!t
           const seen = isSeen(t)
+          const progress = progressLine(t)
           const isBusy = busy.has(k)
           return (
             <div key={k} className="row">
@@ -105,10 +105,10 @@ export function Search() {
                   <span className="muted small">
                     {r.media_type === 'tv' ? 'Série' : 'Film'}
                     {resultYear(r) && ` · ${resultYear(r)}`}
-                    {inLib && ` · ${statusLine(t)}`}
                   </span>
                 </span>
               </button>
+              <div className="row-side">
               <div className="row-actions">
                 {!inLib && (
                   <button className="icon-btn small" disabled={isBusy} title="Ajouter à « À voir »" aria-label="Ajouter à voir" onClick={() => run(r, () => addTitle(r.media_type, r.id))}>
@@ -119,6 +119,8 @@ export function Search() {
                 <button className={`btn btn-small ${seen ? 'btn-seen' : 'btn-primary'}`} disabled={isBusy} onClick={() => setPending(r)}>
                   {seen ? <IconCheck size={16} /> : <IconPlus size={16} />} {r.media_type === 'tv' ? 'Vu en entier' : 'Vu'}
                 </button>
+              </div>
+              {progress && <span className="row-progress">{progress}</span>}
               </div>
             </div>
           )
