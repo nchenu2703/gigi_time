@@ -68,6 +68,12 @@ export function Settings() {
       </section>
 
       <section className="section">
+        <h2 className="section-title">Installer l'appli</h2>
+        <p className="muted small">Pour l'avoir sur ton écran d'accueil, comme une vraie appli.</p>
+        <InstallGuide />
+      </section>
+
+      <section className="section">
         <h2 className="section-title">Sauvegarde</h2>
         <p className="muted small">Tes données restent sur ce téléphone. Exporte une sauvegarde avant de changer de téléphone ou d'effacer les données de Safari.</p>
         <div className="stack">
@@ -79,12 +85,6 @@ export function Settings() {
           </button>
           <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={onImport} />
         </div>
-      </section>
-
-      <section className="section">
-        <h2 className="section-title">Installer l'appli</h2>
-        <p className="muted small">Pour l'avoir sur ton écran d'accueil, comme une vraie appli.</p>
-        <InstallGuide />
       </section>
 
       <section className="section">
