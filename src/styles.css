@@ -457,3 +457,7 @@ h1, h2, h3, p { margin: 0; }
 .btn-seen { background: rgba(60, 207, 142, .15); color: var(--ok); }
 .row-side { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex: none; }
 .row-progress { font-size: 11.5px; color: var(--accent); font-weight: 600; white-space: nowrap; }
+.cinema-link { text-decoration: none; color: inherit; }
+.btn-primary.cinema-link { color: var(--accent-ink); }
+.btn.wide { width: 100%; }
+.stack.tight { margin-top: 0; }

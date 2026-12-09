@@ -5,6 +5,7 @@ import { useLibrary, useAsync, usePlatforms, go } from '../lib/hooks.js'
 import { tmdb, resultName, resultYear } from '../lib/tmdb.js'
 import { useMyPlatformIds, useNowPlaying, useAvailability, PosterOverlay } from '../components/Providers.jsx'
 import { watchStatus, streamingOf } from '../lib/platforms.js'
+import { CinemaLink } from '../components/CinemaLink.jsx'
 import { topGenres, favoriteSeeds } from '../lib/taste.js'
 import { epLabel } from '../lib/progress.js'
 import { today } from '../lib/db.js'
@@ -256,6 +257,9 @@ function CinemaTab() {
 
   return (
     <>
+      <div className="pad">
+        <CinemaLink className="btn-primary wide" />
+      </div>
       {forYou.length > 0 && (
         <section className="section">
           <h2 className="section-title">À l'affiche, pour toi</h2>

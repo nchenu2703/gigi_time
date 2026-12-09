@@ -6,6 +6,7 @@ import { tmdb } from '../lib/tmdb.js'
 import { exportData, importData } from '../lib/backup.js'
 import { PlatformPicker } from '../components/Providers.jsx'
 import { InstallGuide } from '../components/InstallGuide.jsx'
+import { DEFAULT_CINEMA, useMyCinema } from '../components/CinemaLink.jsx'
 
 export function Settings() {
   const savedToken = useSetting('tmdbToken', '')
@@ -54,6 +55,12 @@ export function Settings() {
         <h2 className="section-title">Mes plateformes</h2>
         <p className="muted small">Coche tes abonnements : les suggestions seront filtrées dessus et les fiches indiqueront où regarder.</p>
         <PlatformPicker selected={platforms || []} />
+      </section>
+
+      <section className="section">
+        <h2 className="section-title">Mon cinéma</h2>
+        <p className="muted small">Le bouton « Séances » des films à l'affiche ouvre la page de ce cinéma.</p>
+        <MyCinema />
       </section>
 
       <section className="section">
@@ -113,5 +120,41 @@ export function Settings() {
         <p className="muted small">Gigi time · version {__APP_VERSION__}</p>
       </section>
     </>
+  )
+}
+
+// Nom et lien du cinéma habituel (par défaut : Pathé Valence)
+function MyCinema() {
+  const cinema = useMyCinema()
+  const [draft, setDraft] = useState(null)
+  const value = draft || cinema
+  const changed = draft && (draft.name !== cinema.name || draft.url !== cinema.url)
+  const valid = value.name.trim() && /^https?:\/\//.test(value.url.trim())
+  return (
+    <div className="stack tight">
+      <input className="input" placeholder="Nom du cinéma" value={value.name} onChange={(e) => setDraft({ ...value, name: e.target.value })} />
+      <input className="input" type="url" placeholder="Lien de la page des séances" value={value.url} onChange={(e) => setDraft({ ...value, url: e.target.value })} />
+      <div className="tuto-buttons">
+        <button
+          className="btn btn-primary"
+          disabled={!changed || !valid}
+          onClick={async () => {
+            await setSetting('myCinema', { name: value.name.trim(), url: value.url.trim() })
+            setDraft(null)
+          }}
+        >
+          Enregistrer
+        </button>
+        <button
+          className="btn btn-ghost"
+          onClick={async () => {
+            await setSetting('myCinema', DEFAULT_CINEMA)
+            setDraft(null)
+          }}
+        >
+          Pathé Valence
+        </button>
+      </div>
+    </div>
   )
 }

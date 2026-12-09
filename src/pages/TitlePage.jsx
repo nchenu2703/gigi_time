@@ -5,7 +5,8 @@ import { Poster } from '../components/Poster.jsx'
 import { Sheet, DateChoiceSheet } from '../components/Sheet.jsx'
 import { ListsSheet } from '../components/ListsSheet.jsx'
 import { EpisodeRow } from '../components/EpisodeRow.jsx'
-import { WhereToWatch, useMyPlatformIds } from '../components/Providers.jsx'
+import { WhereToWatch, useMyPlatformIds, useNowPlaying } from '../components/Providers.jsx'
+import { CinemaLink } from '../components/CinemaLink.jsx'
 import { IconPlus, IconMinus, IconList, IconTrash, IconTicket, IconChevron, IconBookmark, IconCheck } from '../components/Icons.jsx'
 import { db, titleKey, today } from '../lib/db.js'
 import { tmdb, img } from '../lib/tmdb.js'
@@ -23,6 +24,7 @@ export function TitlePage({ type, id }) {
   const views = useLiveQuery(() => db.views.where('titleKey').equals(key).toArray(), [key])
   const antiSpoiler = useSetting('antiSpoiler', true)
   const platforms = useMyPlatformIds() || []
+  const nowPlaying = useNowPlaying()
   const [details, setDetails] = useState(null)
   const [error, setError] = useState(null)
   const [sheet, setSheet] = useState(null) // 'lists' | 'delete'
@@ -108,6 +110,13 @@ export function TitlePage({ type, id }) {
         <MovieBlock info={info} inLibrary={!!title} views={views || []} ensure={ensure} />
       ) : (
         <SeriesBlock info={info} inLibrary={!!title} views={views || []} ensure={ensure} antiSpoiler={antiSpoiler} onWatch={changeWatch} />
+      )}
+
+      {type === 'movie' && nowPlaying?.has(id) && (
+        <section className="section">
+          <h2 className="section-title">Au cinéma en ce moment</h2>
+          <CinemaLink className="btn-primary" />
+        </section>
       )}
 
       {details && (
