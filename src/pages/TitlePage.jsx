@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Header } from '../components/Header.jsx'
 import { Poster } from '../components/Poster.jsx'
-import { Sheet } from '../components/Sheet.jsx'
+import { Sheet, DateChoiceSheet } from '../components/Sheet.jsx'
 import { ListsSheet } from '../components/ListsSheet.jsx'
 import { EpisodeRow } from '../components/EpisodeRow.jsx'
 import { WhereToWatch, useMyPlatformIds } from '../components/Providers.jsx'
@@ -10,7 +10,7 @@ import { IconPlus, IconMinus, IconList, IconTrash, IconTicket, IconChevron, Icon
 import { db, titleKey, today } from '../lib/db.js'
 import { tmdb, img } from '../lib/tmdb.js'
 import { useSetting, go } from '../lib/hooks.js'
-import { toTitle, syncTitle, addView, removeLastView, setAbandoned, setCinema, setViewDate, removeTitle, removeViews, restoreViews, watchOnceMore, watchOnceLess, clearDates } from '../lib/actions.js'
+import { toTitle, syncTitle, addView, removeLastView, setAbandoned, setCinema, setViewDate, removeTitle, removeViews, restoreViews, watchOnceMore, watchOnceLess } from '../lib/actions.js'
 import { seriesProgress, airedEpisodes, countByEpisode, epKey, epLabel, STATUS_LABELS, formatDuration, movieStatus, completion } from '../lib/progress.js'
 import { frDate } from '../lib/format.js'
 
@@ -56,24 +56,25 @@ export function TitlePage({ type, id }) {
     if (!(await db.titles.get(key))) await syncTitle(type, id)
   }
 
-  // Compteur « vu en entier » d'une série (season = null) ou d'une saison : +1 / −1
+  // Compteur « vu en entier » d'une série (season = null) ou d'une saison.
+  // + : on demande d'abord quand (aujourd'hui ou date inconnue) ; − : immédiat, annulable.
+  const [pendingPlus, setPendingPlus] = useState(undefined) // undefined = fermé ; null = série ; n = saison n
   async function changeWatch(season, delta) {
+    if (delta > 0) return setPendingPlus(season)
+    const rows = await watchOnceLess(key, season)
     const what = season === null ? 'Série' : `Saison ${season}`
-    if (delta > 0) {
-      await ensure()
-      const ids = await watchOnceMore(key, season)
-      if (!ids.length) return
-      setUndo({
-        label: `${what} vue (${ids.length} épisode${ids.length > 1 ? 's' : ''})`,
-        run: () => removeViews(ids),
-        // Série vue il y a longtemps : on retire la date du jour pour ne pas fausser les stats
-        extra: { label: 'Date inconnue', run: () => clearDates(ids) }
-      })
-    } else {
-      const rows = await watchOnceLess(key, season)
-      if (rows.length) setUndo({ label: `${what} : un visionnage retiré`, run: () => restoreViews(rows) })
-    }
+    if (rows.length) setUndo({ label: `${what} : un visionnage retiré`, run: () => restoreViews(rows) })
   }
+  async function confirmPlus(choice) {
+    const season = pendingPlus
+    setPendingPlus(undefined)
+    await ensure()
+    const ids = await watchOnceMore(key, season, choice === 'today' ? today() : null)
+    if (!ids.length) return
+    const what = season === null ? 'Série' : `Saison ${season}`
+    setUndo({ label: `${what} vue (${ids.length} épisode${ids.length > 1 ? 's' : ''})`, run: () => removeViews(ids) })
+  }
+
 
   if (!info) {
     return (
@@ -169,6 +170,13 @@ export function TitlePage({ type, id }) {
           </button>
         </div>
       </Sheet>
+
+      <DateChoiceSheet
+        open={pendingPlus !== undefined}
+        label={pendingPlus === null ? 'Série vue en entier' : `Saison ${pendingPlus} vue en entier`}
+        onClose={() => setPendingPlus(undefined)}
+        onChoose={(choice) => confirmPlus(choice)}
+      />
 
       <UndoBar undo={undo} onDone={() => setUndo(null)} />
 
