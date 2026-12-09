@@ -454,3 +454,4 @@ h1, h2, h3, p { margin: 0; }
 .watch-counter .count { min-width: 30px; color: var(--text); }
 .undo-actions { display: flex; align-items: center; gap: 14px; flex: none; }
 .muted-link { color: var(--muted); font-weight: 600; }
+.btn-seen { background: rgba(60, 207, 142, .15); color: var(--ok); }

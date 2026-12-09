@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { Header } from '../components/Header.jsx'
 import { Poster } from '../components/Poster.jsx'
 import { DateChoiceSheet } from '../components/Sheet.jsx'
-import { IconSearch, IconCheck, IconBookmark } from '../components/Icons.jsx'
+import { IconSearch, IconCheck, IconBookmark, IconPlus } from '../components/Icons.jsx'
 import { searchTitles, resultName, resultYear } from '../lib/tmdb.js'
 import { db, titleKey, today } from '../lib/db.js'
 import { addTitle, quickWatched, setCinema } from '../lib/actions.js'
@@ -19,6 +19,8 @@ export function Search() {
   const [busy, setBusy] = useState(new Set())
   const inputRef = useRef(null)
   const keys = useLiveQuery(() => db.titles.toCollection().primaryKeys(), []) || []
+  // Titres déjà vus au moins une fois (au moins un visionnage)
+  const watchedKeys = new Set(useLiveQuery(() => db.views.orderBy('titleKey').uniqueKeys(), []) || [])
 
   useEffect(() => {
     inputRef.current?.focus()
@@ -101,8 +103,9 @@ export function Search() {
                     <IconBookmark size={18} />
                   </button>
                 )}
-                <button className="btn btn-small btn-primary" disabled={isBusy} onClick={() => setPending(r)}>
-                  <IconCheck size={16} /> {r.media_type === 'tv' ? 'Vu en entier' : 'Vu'}
+                {/* + Vu : jamais vu ; ✓ Vu : déjà vu (un appui ajoute un nouveau visionnage) */}
+                <button className={`btn btn-small ${watchedKeys.has(k) ? 'btn-seen' : 'btn-primary'}`} disabled={isBusy} onClick={() => setPending(r)}>
+                  {watchedKeys.has(k) ? <IconCheck size={16} /> : <IconPlus size={16} />} {r.media_type === 'tv' ? 'Vu en entier' : 'Vu'}
                 </button>
               </div>
             </div>
