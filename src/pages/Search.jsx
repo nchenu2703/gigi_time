@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
-import { useLiveQuery } from 'dexie-react-hooks'
 import { Header } from '../components/Header.jsx'
 import { Poster } from '../components/Poster.jsx'
 import { DateChoiceSheet } from '../components/Sheet.jsx'
 import { IconSearch, IconCheck, IconBookmark, IconPlus } from '../components/Icons.jsx'
 import { searchTitles, resultName, resultYear } from '../lib/tmdb.js'
-import { db, titleKey, today } from '../lib/db.js'
+import { titleKey, today } from '../lib/db.js'
 import { addTitle, quickWatched, setCinema } from '../lib/actions.js'
-import { go } from '../lib/hooks.js'
+import { go, useLibrary } from '../lib/hooks.js'
+import { epLabel } from '../lib/progress.js'
 
 // GT-11 : recherche TMDB, ajout en un geste, « Vu en entier » depuis les résultats
 export function Search() {
@@ -18,9 +18,19 @@ export function Search() {
   const [pending, setPending] = useState(null) // résultat en attente du choix de date
   const [busy, setBusy] = useState(new Set())
   const inputRef = useRef(null)
-  const keys = useLiveQuery(() => db.titles.toCollection().primaryKeys(), []) || []
-  // Titres déjà vus au moins une fois (au moins un visionnage)
-  const watchedKeys = new Set(useLiveQuery(() => db.views.orderBy('titleKey').uniqueKeys(), []) || [])
+  // Bibliothèque avec la progression de chaque titre
+  const library = useLibrary()
+  const byKey = new Map((library || []).map((t) => [t.key, t]))
+  // Vu : film vu au moins une fois ; série vue en entier (tous les épisodes sortis)
+  const isSeen = (t) => !!t && (t.type === 'movie' ? t.views.length > 0 : t.progress.fullWatches >= 1)
+  const statusLine = (t) => {
+    if (!t) return null
+    if (t.type === 'movie') return t.views.length ? (t.views.length > 1 ? `Vu ${t.views.length} fois` : 'Vu') : 'À voir'
+    if (t.status === 'termine') return t.count > 1 ? `Terminée · vue ${t.count} fois` : 'Terminée'
+    if (t.status === 'a_voir') return 'À voir'
+    const p = t.progress
+    return `${t.status === 'abandonnee' ? 'Abandonnée' : 'En cours'} · ${p.percent} %${p.next ? ` · à voir : ${epLabel(p.next)}` : ''}`
+  }
 
   useEffect(() => {
     inputRef.current?.focus()
@@ -82,7 +92,9 @@ export function Search() {
       <div className="rows">
         {results.map((r) => {
           const k = titleKey(r.media_type, r.id)
-          const inLib = keys.includes(k)
+          const t = byKey.get(k)
+          const inLib = !!t
+          const seen = isSeen(t)
           const isBusy = busy.has(k)
           return (
             <div key={k} className="row">
@@ -93,7 +105,7 @@ export function Search() {
                   <span className="muted small">
                     {r.media_type === 'tv' ? 'Série' : 'Film'}
                     {resultYear(r) && ` · ${resultYear(r)}`}
-                    {inLib && ' · Dans ta bibliothèque'}
+                    {inLib && ` · ${statusLine(t)}`}
                   </span>
                 </span>
               </button>
@@ -103,9 +115,9 @@ export function Search() {
                     <IconBookmark size={18} />
                   </button>
                 )}
-                {/* + Vu : jamais vu ; ✓ Vu : déjà vu (un appui ajoute un nouveau visionnage) */}
-                <button className={`btn btn-small ${watchedKeys.has(k) ? 'btn-seen' : 'btn-primary'}`} disabled={isBusy} onClick={() => setPending(r)}>
-                  {watchedKeys.has(k) ? <IconCheck size={16} /> : <IconPlus size={16} />} {r.media_type === 'tv' ? 'Vu en entier' : 'Vu'}
+                {/* + : pas encore vu (en entier pour une série) ; ✓ : déjà vu. Un appui ajoute un visionnage complet. */}
+                <button className={`btn btn-small ${seen ? 'btn-seen' : 'btn-primary'}`} disabled={isBusy} onClick={() => setPending(r)}>
+                  {seen ? <IconCheck size={16} /> : <IconPlus size={16} />} {r.media_type === 'tv' ? 'Vu en entier' : 'Vu'}
                 </button>
               </div>
             </div>

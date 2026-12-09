@@ -152,7 +152,8 @@ export async function restoreViews(rows) {
 export async function quickWatched(type, id, date = null) {
   const { title } = await syncTitle(type, id)
   if (type === 'movie') await addView(title.key, 0, 0, title.runtime, date)
-  else await markSeries(title.key, date)
+  // Série : un visionnage complet de plus, sans recompter les épisodes déjà vus
+  else await watchOnceMore(title.key, null, date)
   return title
 }
 
