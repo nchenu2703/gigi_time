@@ -80,3 +80,18 @@ export function formatDuration(minutes) {
   const r = m % 60
   return r ? `${h} h ${String(r).padStart(2, '0')}` : `${h} h`
 }
+
+// Compteur « vu en entier » d'une série (season = null) ou d'une saison :
+// le plus petit compteur parmi ses épisodes diffusés. Renvoie aussi les épisodes concernés.
+export function completion(title, views, season = null) {
+  const eps = airedEpisodes(title).filter((ep) => season === null || ep.s === season)
+  const counts = countByEpisode(views)
+  const withCount = eps.map((ep) => ({ ...ep, count: counts.get(epKey(ep.s, ep.e)) || 0 }))
+  const level = withCount.length ? Math.min(...withCount.map((ep) => ep.count)) : 0
+  return {
+    level,
+    episodes: withCount,
+    // « + » : les épisodes à compléter pour atteindre le niveau suivant
+    toAdd: withCount.filter((ep) => ep.count === level)
+  }
+}

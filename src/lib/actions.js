@@ -1,7 +1,7 @@
 // Actions sur la bibliothèque : ajout de titres, visionnages, statuts, listes.
 import { db, titleKey, today } from './db.js'
 import { tmdb } from './tmdb.js'
-import { airedEpisodes, epKey } from './progress.js'
+import { airedEpisodes, epKey, completion } from './progress.js'
 
 const nowIso = () => new Date().toISOString()
 
@@ -226,4 +226,44 @@ export async function refreshStale(max = 30) {
   } finally {
     refreshing = false
   }
+}
+
+// --- Compteur « vu en entier » d'une série ou d'une saison (season = null : toute la série) ---
+
+// « + » : un visionnage complet de plus. Seuls les épisodes manquants sont ajoutés
+// (une série vue à moitié est complétée). Renvoie les id ajoutés, pour annuler.
+export async function watchOnceMore(key, season = null, date = today()) {
+  const title = await db.titles.get(key)
+  const views = await db.views.where('titleKey').equals(key).toArray()
+  const { toAdd } = completion(title, views, season)
+  if (!toAdd.length) return []
+  const runtimes = new Map()
+  for (const n of new Set(toAdd.map((ep) => ep.s))) for (const [k, v] of await seasonRuntimes(title, n)) runtimes.set(k, v)
+  const rows = toAdd.map((ep) => ({ titleKey: key, season: ep.s, episode: ep.e, date, runtime: runtimes.get(epKey(ep.s, ep.e)) || title.episodeRuntime }))
+  const ids = await db.views.bulkAdd(rows, { allKeys: true })
+  await touch(key)
+  return ids
+}
+
+// « − » : un visionnage complet de moins (−1 sur chaque épisode diffusé). Sans effet si le compteur est à 0.
+// Renvoie les lignes supprimées, pour annuler avec restoreViews.
+export async function watchOnceLess(key, season = null) {
+  const title = await db.titles.get(key)
+  const views = await db.views.where('titleKey').equals(key).toArray()
+  const { level, episodes } = completion(title, views, season)
+  if (level === 0) return []
+  const wanted = new Set(episodes.map((ep) => epKey(ep.s, ep.e)))
+  const last = new Map()
+  for (const v of views) {
+    const k = epKey(v.season, v.episode)
+    if (wanted.has(k) && (!last.has(k) || v.id > last.get(k).id)) last.set(k, v)
+  }
+  const removed = [...last.values()]
+  await db.views.bulkDelete(removed.map((v) => v.id))
+  return removed
+}
+
+// Passe des visionnages en « date inconnue » (ex. série ajoutée après coup)
+export async function clearDates(ids) {
+  await db.views.bulkUpdate(ids.map((id) => ({ key: id, changes: { date: null } })))
 }

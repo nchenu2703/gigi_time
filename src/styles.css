@@ -347,11 +347,13 @@ h1, h2, h3, p { margin: 0; }
 
 .toast {
   position: fixed; z-index: 40; left: 50%; transform: translateX(-50%);
-  bottom: calc(var(--tabbar) + var(--safe-bottom) + 12px); width: calc(100% - 32px); max-width: 420px;
+  top: calc(var(--safe-top) + 12px); width: calc(100% - 32px); max-width: 420px; /* en haut : ne gêne pas le bandeau « Annuler » */
   display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 16px; text-align: left;
   background: #2a2112; border: 1px solid rgba(255, 176, 32, .5); box-shadow: 0 10px 30px rgba(0, 0, 0, .5); animation: up .3s ease-out;
 }
 .toast-icon { font-size: 28px; }
+.toast { animation: down .3s ease-out; }
+@keyframes down { from { transform: translate(-50%, -30px); opacity: 0; } }
 
 /* Bilan */
 .story { position: fixed; inset: 0; z-index: 60; background: #000; color: #fff; overflow: hidden; }
@@ -444,3 +446,11 @@ h1, h2, h3, p { margin: 0; }
 .tuto { margin: 0; padding: 0; list-style: none; counter-reset: s; display: flex; flex-direction: column; gap: 14px; }
 .tuto li { counter-increment: s; position: relative; padding-left: 40px; display: flex; flex-direction: column; gap: 2px; }
 .tuto li::before { content: counter(s); position: absolute; left: 0; top: 0; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--accent-ink); font-weight: 800; font-size: 14px; }
+
+/* Compteur « vu en entier » (série, saison) */
+.watch-counter { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.watch-counter.compact { flex: none; }
+.watch-counter .counter { gap: 6px; }
+.watch-counter .count { min-width: 30px; color: var(--text); }
+.undo-actions { display: flex; align-items: center; gap: 14px; flex: none; }
+.muted-link { color: var(--muted); font-weight: 600; }

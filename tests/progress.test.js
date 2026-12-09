@@ -53,3 +53,17 @@ test('durées', () => {
   assert.equal(formatDuration(150), '2 h 30')
   assert.equal(formatDuration(totalMinutes([vue(1, 1), vue(1, 2), vue(1, 3)])), '2 h')
 })
+
+import { completion } from '../src/lib/progress.js'
+
+test('compteur vu en entier : + complète seulement les épisodes manquants', () => {
+  const partial = [vue(1, 1), vue(1, 2)]
+  const c = completion(serie, partial)
+  assert.equal(c.level, 0)
+  assert.deepEqual(c.toAdd.map((ep) => `${ep.s}-${ep.e}`), ['1-3', '2-1', '2-2'])
+  const saison1 = completion(serie, partial, 1)
+  assert.deepEqual(saison1.toAdd.map((ep) => ep.e), [3])
+  const full = completion(serie, [vue(1, 1), vue(1, 2), vue(1, 3), vue(1, 1)], 1)
+  assert.equal(full.level, 1)
+  assert.deepEqual(full.toAdd.map((ep) => ep.e), [2, 3])
+})
