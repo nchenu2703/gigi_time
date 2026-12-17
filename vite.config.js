@@ -12,7 +12,7 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: false, // enregistrement fait dans src/main.jsx
-      includeAssets: ['apple-touch-icon.png', 'favicon.svg', 'manifest-cadeau.webmanifest'],
+      includeAssets: ['apple-touch-icon.png', 'favicon.png', 'icon-maskable-512.png', 'manifest-cadeau.webmanifest'],
       manifest: {
         name: 'Gigi time',
         short_name: 'Gigi time',
@@ -26,7 +26,7 @@ export default defineConfig({
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
-          { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }
+          { src: 'icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }
         ]
       },
       workbox: {
