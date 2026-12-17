@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <!-- Page d'installation du cadeau : nom « Secret Santa » et icône de cadeau sur l'écran d'accueil -->
+    <title>Secret Santa</title>
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Secret Santa" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#0e0f13" />
+    <link rel="apple-touch-icon" href="../gift-apple-touch-icon.png" />
+    <link rel="icon" href="../gift-192.png" type="image/png" />
+    <link rel="manifest" href="../manifest-cadeau.webmanifest" />
+    <script>
+      // Ouverte depuis l'icône de l'écran d'accueil : on lance l'appli (avec le message de Noël)
+      if (window.navigator.standalone || window.matchMedia('(display-mode: standalone)').matches) {
+        window.location.replace('../?cadeau')
+      }
+    </script>
+    <style>
+      body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+        padding: 32px 24px; box-sizing: border-box; text-align: center; color: #f2f2f4; font: 16px/1.5 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        background: radial-gradient(circle at 50% 0%, #3b1020, #0e0f13 65%); }
+      img { width: 120px; height: 120px; border-radius: 26px; box-shadow: 0 12px 40px rgba(0, 0, 0, .5); }
+      h1 { margin: 0; font-size: 28px; }
+      .card { max-width: 380px; padding: 16px 18px; border-radius: 16px; background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .1); text-align: left; }
+      .card p { margin: 0 0 8px; }
+      .card p:last-child { margin: 0; }
+      b { color: #ffb020; }
+      .muted { color: #9a9fac; font-size: 14px; }
+    </style>
+  </head>
+  <body>
+    <img src="../gift-512.png" alt="" />
+    <h1>Un cadeau t'attend</h1>
+    <div class="card">
+      <p><b>iPhone</b> : dans Safari, touche le bouton Partager, puis « Sur l'écran d'accueil », puis « Ajouter ».</p>
+      <p><b>Android</b> : dans Chrome, menu ⋮, puis « Installer l'application » ou « Ajouter à l'écran d'accueil ».</p>
+    </div>
+    <p class="muted">Ouvre ensuite le cadeau depuis ton écran d'accueil.</p>
+  </body>
+</html>

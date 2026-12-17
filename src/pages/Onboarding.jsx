@@ -44,7 +44,7 @@ function Platforms({ onNext }) {
   )
 }
 
-function Welcome({ onNext }) {
+export function Welcome({ onNext }) {
   // Lien normal : simple écran de bienvenue
   if (!isGiftLink()) {
     return (
@@ -73,7 +73,13 @@ function Welcome({ onNext }) {
           <p className="signature">{FROM_NAME}</p>
         </div>
       )}
-      <button className="btn btn-primary" onClick={onNext}>
+      <button
+        className="btn btn-primary"
+        onClick={async () => {
+          await setSetting('giftSeen', true)
+          onNext()
+        }}
+      >
         Découvrir Gigi time
       </button>
     </div>

@@ -35,6 +35,8 @@ export default defineConfig({
         clientsClaim: true,
         cleanupOutdatedCaches: true,
         navigateFallback: 'index.html',
+        // La page d'installation du cadeau garde son propre HTML (nom et icône « Secret Santa »)
+        navigateFallbackDenylist: [/\/cadeau\//],
         runtimeCaching: [
           {
             // Affiches TMDB gardées en cache pour l'affichage hors ligne
