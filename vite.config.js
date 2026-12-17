@@ -12,7 +12,7 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: false, // enregistrement fait dans src/main.jsx
-      includeAssets: ['apple-touch-icon.png', 'favicon.svg'],
+      includeAssets: ['apple-touch-icon.png', 'favicon.svg', 'gift-192.png', 'gift-512.png', 'gift-apple-touch-icon.png', 'manifest-cadeau.webmanifest'],
       manifest: {
         name: 'Gigi time',
         short_name: 'Gigi time',

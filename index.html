@@ -13,6 +13,17 @@
     <title>Gigi time</title>
   </head>
   <body>
+    <script>
+      // Lien cadeau (…/?cadeau) : l'appli s'installe déguisée en « Secret Santa » avec une icône de cadeau.
+      // L'icône et le nom de l'écran d'accueil sont figés à l'installation ; à l'intérieur, tout reste Gigi time.
+      if (/[?&]cadeau\b/.test(location.search)) {
+        document.title = 'Secret Santa'
+        document.querySelector('meta[name="apple-mobile-web-app-title"]').setAttribute('content', 'Secret Santa')
+        document.querySelector('link[rel="apple-touch-icon"]').setAttribute('href', './gift-apple-touch-icon.png')
+        var m = document.querySelector('link[rel="manifest"]')
+        if (m) m.setAttribute('href', './manifest-cadeau.webmanifest')
+      }
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

@@ -33,17 +33,17 @@ export function InstallGuide() {
   const installed = window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone
   const guide = open && GUIDES[open]
 
-  async function share() {
+  async function share(url = APP_URL, title = 'Gigi time') {
     if (navigator.share) {
       try {
-        await navigator.share({ title: 'Gigi time', url: APP_URL })
+        await navigator.share({ title, url })
         return
       } catch (err) {
         if (err.name === 'AbortError') return
       }
     }
-    await navigator.clipboard?.writeText(APP_URL)
-    setCopied(true)
+    await navigator.clipboard?.writeText(url)
+    setCopied(url)
     setTimeout(() => setCopied(false), 2000)
   }
 
@@ -58,8 +58,12 @@ export function InstallGuide() {
           Tuto Android
         </button>
       </div>
-      <button className="btn btn-ghost" onClick={share}>
-        {copied ? 'Adresse copiée' : "Partager l'adresse de l'appli"}
+      <button className="btn btn-ghost" onClick={() => share()}>
+        {copied === APP_URL ? 'Adresse copiée' : "Partager l'adresse de l'appli"}
+      </button>
+      {/* Lien cadeau : installée depuis ce lien, l'appli s'appelle « Secret Santa » avec une icône de cadeau */}
+      <button className="btn btn-ghost" onClick={() => share(`${APP_URL}?cadeau`, 'Secret Santa')}>
+        {copied === `${APP_URL}?cadeau` ? 'Lien cadeau copié' : '🎁 Partager le lien cadeau (Secret Santa)'}
       </button>
 
       <Sheet open={!!guide} onClose={() => setOpen(null)} title={guide?.title}>
