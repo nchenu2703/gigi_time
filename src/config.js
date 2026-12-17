@@ -3,14 +3,15 @@
 export const FRIEND_NAME = 'Gigi'
 export const FROM_NAME = 'Nicolas'
 
-// Message de Noël affiché au premier lancement.
-// À remplacer par le texte de Nicolas ; une ligne vide = un nouveau paragraphe.
-// Laisser vide ('') pour n'afficher que le titre « Joyeux Noël Gigi ! ».
-export const CHRISTMAS_MESSAGE = `TV Time n'est plus là, alors je t'ai fabriqué ta propre appli.
+// Message de Noël, affiché au premier lancement uniquement depuis le lien cadeau (…/?cadeau).
+// Une ligne vide = un nouveau paragraphe.
+export const CHRISTMAS_TITLE = 'Joyeux Noël mon Gigi !'
+export const CHRISTMAS_MESSAGE = `TV Time n'existe plus, alors voici Gigi\u00a0time\u00a0!
 
-Tous tes films et tes séries, épisode par épisode, avec tes stats et les prochaines sorties.
+J'espère qu'elle te plaira et que tu y retrouveras toutes les fonctionnalités disparues ;)`
 
-Bon visionnage !`
+// Ouverte depuis le lien cadeau ? (l'appli installée depuis ce lien s'ouvre toujours avec ?cadeau)
+export const isGiftLink = () => /[?&]cadeau\b/.test(window.location.search)
 
-// Le message s'affiche au premier lancement ; l'ambiance de Noël (neige) jusqu'au 6 janvier
+// Ambiance de Noël (neige dans le bilan) jusqu'au 6 janvier
 export const isChristmasSeason = (d = new Date()) => (d.getMonth() === 11 && d.getDate() >= 1) || (d.getMonth() === 0 && d.getDate() <= 6)

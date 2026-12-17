@@ -7,7 +7,7 @@ import { quickWatched } from '../lib/actions.js'
 import { go, usePlatforms } from '../lib/hooks.js'
 import { PlatformPicker } from '../components/Providers.jsx'
 import { Snow } from '../components/Snow.jsx'
-import { FRIEND_NAME, FROM_NAME, CHRISTMAS_MESSAGE } from '../config.js'
+import { FROM_NAME, CHRISTMAS_TITLE, CHRISTMAS_MESSAGE, isGiftLink } from '../config.js'
 
 // Premier lancement : message de Noël (GT-29), plateformes (GT-21) puis démarrage rapide (GT-18).
 export function Onboarding() {
@@ -45,12 +45,26 @@ function Platforms({ onNext }) {
 }
 
 function Welcome({ onNext }) {
+  // Lien normal : simple écran de bienvenue
+  if (!isGiftLink()) {
+    return (
+      <div className="welcome">
+        <img src="./icon-192.png" alt="" className="welcome-icon" />
+        <h1>Bienvenue sur Gigi time</h1>
+        <p className="muted">Tes films et tes séries, épisode par épisode. Commence par cocher ce que tu as déjà vu.</p>
+        <button className="btn btn-primary" onClick={onNext}>
+          C'est parti
+        </button>
+      </div>
+    )
+  }
+  // Lien cadeau : message de Noël de Nicolas
   const paragraphs = CHRISTMAS_MESSAGE.split(/\n\s*\n/).filter((p) => p.trim())
   return (
     <div className="welcome christmas">
       <Snow />
       <img src="./icon-192.png" alt="" className="welcome-icon" />
-      <h1>Joyeux Noël {FRIEND_NAME} !</h1>
+      <h1>{CHRISTMAS_TITLE}</h1>
       {paragraphs.length > 0 && (
         <div className="letter">
           {paragraphs.map((p, i) => (

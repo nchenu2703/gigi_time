@@ -7,7 +7,7 @@ import { computeStats } from '../lib/stats.js'
 import { evaluateAchievements, rankCount, TIERS } from '../lib/achievements.js'
 import { formatDuration } from '../lib/progress.js'
 import { MONTHS } from '../lib/calendar.js'
-import { FRIEND_NAME, isChristmasSeason } from '../config.js'
+import { FRIEND_NAME, isChristmasSeason, isGiftLink } from '../config.js'
 
 const nf = (n) => n.toLocaleString('fr-FR')
 
@@ -33,7 +33,7 @@ export function Bilan({ year }) {
     list.push(
       <Slide key="intro" tone="a">
         <p className="kicker">Gigi time</p>
-        <h1 className="huge">{scope === 'depuis le début' ? `${FRIEND_NAME}, ton bilan` : `${FRIEND_NAME}, ton année ${year}`}</h1>
+        <h1 className="huge">{(isGiftLink() ? `${FRIEND_NAME}, t` : 'T') + (scope === 'depuis le début' ? 'on bilan' : `on année ${year}`)}</h1>
         <p className="lead">Prêt à voir combien de temps tu as passé devant l'écran ?</p>
       </Slide>
     )
@@ -134,7 +134,7 @@ export function Bilan({ year }) {
     list.push(
       <Slide key="outro" tone="b">
         {isChristmasSeason() && <Snow />}
-        <h1 className="huge">{isChristmasSeason() ? `Joyeux Noël ${FRIEND_NAME} !` : 'À suivre…'}</h1>
+        <h1 className="huge">{isChristmasSeason() ? (isGiftLink() ? `Joyeux Noël ${FRIEND_NAME} !` : 'Joyeux Noël !') : 'À suivre…'}</h1>
         <p className="lead">Rendez-vous l'année prochaine pour un nouveau bilan.</p>
       </Slide>
     )
