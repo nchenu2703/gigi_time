@@ -61,9 +61,9 @@ export function InstallGuide() {
       <button className="btn btn-ghost" onClick={() => share()}>
         {copied === APP_URL ? 'Adresse copiée' : "Partager l'adresse de l'appli"}
       </button>
-      {/* Lien cadeau : installée depuis ce lien, l'appli s'appelle « Secret Santa » avec une icône de cadeau */}
-      <button className="btn btn-ghost" onClick={() => share(`${APP_URL}cadeau/`, 'Secret Santa')}>
-        {copied === `${APP_URL}cadeau/` ? 'Lien cadeau copié' : '🎁 Partager le lien cadeau (Secret Santa)'}
+      {/* Lien cadeau : installée depuis ce lien, l'appli s'ouvre avec le message de Noël */}
+      <button className="btn btn-ghost" onClick={() => share(`${APP_URL}cadeau/`, 'Gigi time')}>
+        {copied === `${APP_URL}cadeau/` ? 'Lien cadeau copié' : '🎁 Partager le lien cadeau (message de Noël)'}
       </button>
 
       <Sheet open={!!guide} onClose={() => setOpen(null)} title={guide?.title}>
